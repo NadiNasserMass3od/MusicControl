@@ -1,0 +1,17 @@
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.idea/
+*.iml
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+**/key.properties
+**/*.jks
+**/*.keystore
+**/.env
