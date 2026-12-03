@@ -40,7 +40,6 @@ class LibraryScanner {
   /// Scans MediaStore and updates the database. Returns the number of songs.
   /// Throws [PermissionLostException] when the permission is missing.
   Future<int> scan() async {
-    if (!await hasPermission()) throw PermissionLostException();
     final List<SongModel> found;
     try {
       found = await _query.querySongs(

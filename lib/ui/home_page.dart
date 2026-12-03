@@ -47,21 +47,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) _checkAndScan();
   }
 
-  /// Checks the permission first. The scan only runs when it is granted.
+  /// Tries the scan directly. The real plugin call decides: if it says the
+  /// permission is missing, the permission screen is shown.
   Future<void> _checkAndScan() async {
-    try {
-      final ok = await _scanner.hasPermission();
-      if (!mounted) return;
-      setState(() => _allowed = ok);
-      if (ok && !_scanning) await _rescan();
-    } catch (e, s) {
-      reportFatal(e, s, 'فحص الإذن');
-    }
+    await _rescan();
   }
 
   Future<void> _ask() async {
     try {
-      final ok = await _scanner.requestPermission();
+      await _scanner.requestPermission();
+      final ok = await _scanner.hasPermission();
       final blocked = ok ? false : await _scanner.isBlockedForever();
       if (!mounted) return;
       setState(() {
@@ -80,6 +75,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     setState(() => _scanning = true);
     try {
       await _scanner.scan();
+      if (mounted) setState(() => _allowed = true);
     } on PermissionLostException {
       // Permission was taken away: go back to the permission screen.
       if (mounted) setState(() => _allowed = false);
@@ -99,7 +95,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       message = 'من غير الإذن التطبيق مش هيعرف يعرض أغانيك. '
           'اضغط "اسمح بالوصول" وجرب تاني، أو فعّله من الإعدادات.';
     } else {
-      message = 'التطبيق محتاج إذن قراءة الأغاني اللي على موبايلك عشان يعرضها.';
+      message = 'التطبيق محتاج إذن قراءة الأغاني اللي على موبايلك عشان يعرضها. '
+          'أندرويد هيسأل عن "الموسيقى والصوت" وعن "الصور والفيديو" كمان، '
+          'اسمح بالاتنين (التطبيق مش بيقرا صورك، ده شرط من مكتبة قراءة الأغاني).';
     }
     return Scaffold(
       body: Center(
