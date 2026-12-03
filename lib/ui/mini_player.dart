@@ -1,4 +1,5 @@
 import 'package:audio_service/audio_service.dart';
+import '../core/i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:on_audio_query_pluse/on_audio_query.dart';
 
@@ -20,11 +21,11 @@ class MiniPlayer extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: AppSettings.showMiniPlayer,
       builder: (context, show, _) => !show
-          ? const SizedBox.shrink()
+          ? SizedBox.shrink()
           : ValueListenableBuilder<bool>(
               valueListenable: audioReady,
               builder: (context, ready, _) =>
-                  ready ? _bar(context) : const SizedBox.shrink(),
+                  ready ? _bar(context) : SizedBox.shrink(),
             ),
     );
   }
@@ -62,9 +63,9 @@ class MiniPlayer extends StatelessWidget {
       stream: audioHandler.mediaItem,
       builder: (context, snap) {
         final item = snap.data;
-        if (item == null) return const SizedBox.shrink();
+        if (item == null) return SizedBox.shrink();
         return Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+          padding: EdgeInsets.fromLTRB(12, 4, 12, 8),
           child: Material(
             color: scheme.primaryContainer,
             borderRadius: BorderRadius.circular(32),
@@ -72,17 +73,17 @@ class MiniPlayer extends StatelessWidget {
             child: InkWell(
               onTap: () => navKey.currentState?.push(
                 MaterialPageRoute<void>(
-                  settings: const RouteSettings(name: '/now'),
-                  builder: (_) => const NowPlayingPage(),
+                  settings: RouteSettings(name: '/now'),
+                  builder: (_) => NowPlayingPage(),
                 ),
               ),
               child: SizedBox(
                 height: 64,
                 child: Row(
                   children: [
-                    const SizedBox(width: 10),
+                    SizedBox(width: 10),
                     _cover(item, scheme),
-                    const SizedBox(width: 12),
+                    SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -99,7 +100,7 @@ class MiniPlayer extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            item.artist ?? 'فنان غير معروف',
+                            item.artist ?? tr('فنان غير معروف'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -113,7 +114,7 @@ class MiniPlayer extends StatelessWidget {
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       color: scheme.onPrimaryContainer,
-                      icon: const Icon(Icons.skip_previous_rounded),
+                      icon: Icon(Icons.skip_previous_rounded),
                       onPressed: audioHandler.skipToPrevious,
                     ),
                     StreamBuilder<PlaybackState>(
@@ -134,21 +135,21 @@ class MiniPlayer extends StatelessWidget {
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       color: scheme.onPrimaryContainer,
-                      icon: const Icon(Icons.skip_next_rounded),
+                      icon: Icon(Icons.skip_next_rounded),
                       onPressed: audioHandler.skipToNext,
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       color: scheme.onPrimaryContainer,
-                      icon: const Icon(Icons.queue_music_rounded),
+                      icon: Icon(Icons.queue_music_rounded),
                       onPressed: () => navKey.currentState?.push(
                         MaterialPageRoute<void>(
-                          settings: const RouteSettings(name: '/queue'),
-                          builder: (_) => const QueuePage(),
+                          settings: RouteSettings(name: '/queue'),
+                          builder: (_) => QueuePage(),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    SizedBox(width: 6),
                   ],
                 ),
               ),

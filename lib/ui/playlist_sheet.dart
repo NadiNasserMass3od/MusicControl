@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/i18n.dart';
 
 import '../data/queries.dart';
 import '../main.dart';
@@ -10,20 +11,20 @@ Future<String?> askPlaylistName(BuildContext context, {String initial = ''}) {
   return showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(initial.isEmpty ? 'قائمة تشغيل جديدة' : 'تغيير الاسم'),
+      title: Text(initial.isEmpty ? tr('قائمة تشغيل جديدة') : tr('تغيير الاسم')),
       content: TextField(
         controller: controller,
         autofocus: true,
-        decoration: const InputDecoration(hintText: 'اسم القائمة'),
+        decoration: InputDecoration(hintText: tr('اسم القائمة')),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
         FilledButton(
           onPressed: () {
             final t = controller.text.trim();
             Navigator.pop(ctx, t.isEmpty ? null : t);
           },
-          child: const Text('حفظ'),
+          child: Text(tr('حفظ')),
         ),
       ],
     ),
@@ -39,7 +40,7 @@ Future<void> showAddToPlaylistSheet(BuildContext context, List<int> songIds) {
       child: StreamBuilder<List<PlaylistInfo>>(
         stream: db.watchPlaylists(),
         builder: (context, snap) {
-          final lists = snap.data ?? const <PlaylistInfo>[];
+          final lists = snap.data ?? <PlaylistInfo>[];
           return ConstrainedBox(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(context).size.height * 0.6,
@@ -48,8 +49,8 @@ Future<void> showAddToPlaylistSheet(BuildContext context, List<int> songIds) {
               shrinkWrap: true,
               children: [
                 ListTile(
-                  leading: const Icon(Icons.add_rounded),
-                  title: const Text('قائمة جديدة'),
+                  leading: Icon(Icons.add_rounded),
+                  title: Text(tr('قائمة جديدة')),
                   onTap: () async {
                     final name = await askPlaylistName(sheetContext);
                     if (name == null) return;
@@ -57,22 +58,22 @@ Future<void> showAddToPlaylistSheet(BuildContext context, List<int> songIds) {
                     final n = await db.addSongsToPlaylist(id, songIds);
                     if (sheetContext.mounted) Navigator.pop(sheetContext);
                     if (context.mounted) {
-                      showMessage(context, 'اتضافت $n أغنية لـ "$name"');
+                      showMessage(context, tr('اتضافت $n أغنية لـ "$name"'));
                     }
                   },
                 ),
                 for (final p in lists)
                   ListTile(
-                    leading: const Icon(Icons.queue_music_rounded),
+                    leading: Icon(Icons.queue_music_rounded),
                     title: Text(p.name),
-                    subtitle: Text('${p.count} أغنية'),
+                    subtitle: Text(tr('${p.count} أغنية')),
                     onTap: () async {
                       final n = await db.addSongsToPlaylist(p.id, songIds);
                       if (sheetContext.mounted) Navigator.pop(sheetContext);
                       if (context.mounted) {
                         showMessage(
                           context,
-                          n == 0 ? 'الأغنية موجودة في "${p.name}"' : 'اتضافت لـ "${p.name}"',
+                          n == 0 ? tr('الأغنية موجودة في "${p.name}"') : tr('اتضافت لـ "${p.name}"'),
                         );
                       }
                     },

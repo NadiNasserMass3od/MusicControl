@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/i18n.dart';
 
 import '../data/database.dart';
 import '../data/queries.dart';
@@ -13,7 +14,7 @@ class LyricsTab extends StatelessWidget {
 
   Future<void> _add(BuildContext context) async {
     final song = await Navigator.of(context).push<Song>(
-      MaterialPageRoute<Song>(builder: (_) => const SongPickerPage()),
+      MaterialPageRoute<Song>(builder: (_) => SongPickerPage()),
     );
     if (song == null || !context.mounted) return;
     await Navigator.of(context).push<bool>(
@@ -26,13 +27,13 @@ class LyricsTab extends StatelessWidget {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: SizedBox(
             width: double.infinity,
             child: FilledButton.tonalIcon(
               onPressed: () => _add(context),
-              icon: const Icon(Icons.edit_note_rounded),
-              label: const Text('إضافة كلمات بنفسك'),
+              icon: Icon(Icons.edit_note_rounded),
+              label: Text(tr('إضافة كلمات بنفسك')),
             ),
           ),
         ),
@@ -40,13 +41,13 @@ class LyricsTab extends StatelessWidget {
           child: StreamBuilder<List<Song>>(
             stream: db.watchSongsWithLyrics(),
             builder: (context, snap) {
-              final songs = snap.data ?? const <Song>[];
+              final songs = snap.data ?? <Song>[];
               if (songs.isEmpty) {
-                return const Center(
+                return Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),
                     child: Text(
-                      'مفيش كلمات محفوظة لسه. افتح أي أغنية واختار "الكلمات"، أو اضغط "إضافة كلمات بنفسك".',
+                      tr('مفيش كلمات محفوظة لسه. افتح أي أغنية واختار "الكلمات"، أو اضغط "إضافة كلمات بنفسك".'),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -56,10 +57,10 @@ class LyricsTab extends StatelessWidget {
                 itemCount: songs.length,
                 itemExtent: 68,
                 itemBuilder: (context, i) => ListTile(
-                  leading: const Icon(Icons.lyrics_rounded),
+                  leading: Icon(Icons.lyrics_rounded),
                   title: Text(songs[i].title, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(
-                    songs[i].artist.isEmpty ? 'فنان غير معروف' : songs[i].artist,
+                    songs[i].artist.isEmpty ? tr('فنان غير معروف') : songs[i].artist,
                     maxLines: 1,
                   ),
                   onTap: () => Navigator.of(context).push(

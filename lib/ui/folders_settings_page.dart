@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/i18n.dart';
 
 import '../core/settings.dart';
 import '../data/queries.dart';
@@ -25,25 +26,25 @@ class _FoldersSettingsPageState extends State<FoldersSettingsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('المجلدات')),
+      appBar: AppBar(title: Text(tr('المجلدات'))),
       body: FutureBuilder<List<FolderInfo>>(
         future: _folders,
         builder: (context, snap) {
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          if (!snap.hasData) return Center(child: CircularProgressIndicator());
           final folders = snap.data!;
           if (folders.isEmpty) {
-            return const Center(child: Text('مفيش مجلدات لسه. حدّث المكتبة الأول.'));
+            return Center(child: Text(tr('مفيش مجلدات لسه. حدّث المكتبة الأول.')));
           }
           return ListView.builder(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: EdgeInsets.only(bottom: 24),
             itemCount: folders.length,
             itemBuilder: (context, i) {
               final f = folders[i];
               return SwitchListTile(
-                secondary: const Icon(Icons.folder_outlined),
+                secondary: Icon(Icons.folder_outlined),
                 title: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(
-                  '${f.count} أغنية • ${f.path}',
+                  tr('${f.count} أغنية • ${f.path}'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

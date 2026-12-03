@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/i18n.dart';
 
 /// Spacing and type scale used everywhere, so screens line up.
 class Gap {
@@ -19,13 +20,13 @@ class SortRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(Gap.page, 8, Gap.page, 4),
+      padding: EdgeInsetsDirectional.fromSTEB(Gap.page, 8, Gap.page, 4),
       child: SizedBox(
         height: 40,
         child: Row(
           children: [
             Icon(Icons.sort_rounded, size: 22, color: scheme.onSurfaceVariant),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Text(
               label,
               style: TextStyle(
@@ -34,7 +35,7 @@ class SortRow extends StatelessWidget {
                 color: scheme.onSurfaceVariant,
               ),
             ),
-            const Spacer(),
+            Spacer(),
             Text(countText, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
@@ -206,7 +207,7 @@ class SectionHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(28, 20, 20, 8),
+      padding: EdgeInsetsDirectional.fromSTEB(28, 20, 20, 8),
       child: Text(
         text,
         style: TextStyle(
@@ -264,12 +265,12 @@ class _DrillHostState extends State<DrillHost> {
           ? Column(
               children: [
                 Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 8, 0),
+                  padding: EdgeInsetsDirectional.fromSTEB(8, 8, 8, 0),
                   child: Row(
                     children: [
                       IconButton(
-                        tooltip: 'رجوع',
-                        icon: const BackButtonIcon(),
+                        tooltip: tr('رجوع'),
+                        icon: BackButtonIcon(),
                         onPressed: _close,
                       ),
                       Expanded(
@@ -277,13 +278,13 @@ class _DrillHostState extends State<DrillHost> {
                           _title ?? '',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                         ),
                       ),
                       if (_play != null)
                         IconButton(
-                          tooltip: 'تشغيل الكل',
-                          icon: const Icon(Icons.play_arrow_rounded, size: 30),
+                          tooltip: tr('تشغيل الكل'),
+                          icon: Icon(Icons.play_arrow_rounded, size: 30),
                           onPressed: _play,
                         ),
                     ],

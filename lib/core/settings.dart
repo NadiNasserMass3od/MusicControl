@@ -1,11 +1,15 @@
 import 'package:flutter/foundation.dart';
+import 'i18n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Every tab the home screen can show. [key] is what gets stored.
 class TabDef {
-  const TabDef(this.key, this.title);
+  const TabDef(this.key, this.arTitle);
   final String key;
-  final String title;
+  final String arTitle;
+
+  /// Title in the language the user chose.
+  String get title => tr(arTitle);
 }
 
 const allTabs = [
@@ -50,6 +54,9 @@ class AppSettings {
   /// Order of the tabs, as the user arranged them.
   static final ValueNotifier<List<String>> tabOrder =
       ValueNotifier<List<String>>(allTabs.map((t) => t.key).toList());
+
+  /// 'ar' (default) or 'en'.
+  static final ValueNotifier<String> language = ValueNotifier<String>('ar');
 
   /// Ids of the songs the user marked with a heart.
   static final ValueNotifier<Set<int>> favorites = ValueNotifier<Set<int>>(<int>{});
@@ -104,6 +111,7 @@ class AppSettings {
       showArtwork.value = p.getBool('showArtwork') ?? true;
       showMiniPlayer.value = p.getBool('showMiniPlayer') ?? true;
       themeMode.value = p.getString('themeMode') ?? 'light';
+      language.value = p.getString('language') == 'en' ? 'en' : 'ar';
     } catch (_) {
       // Defaults stay.
     }
@@ -199,6 +207,11 @@ class AppSettings {
   static Future<void> setSearchLyrics(bool v) async {
     searchLyrics.value = v;
     await _prefs?.setBool('searchLyrics', v);
+  }
+
+  static Future<void> setLanguage(String v) async {
+    language.value = v == 'en' ? 'en' : 'ar';
+    await _prefs?.setString('language', language.value);
   }
 
   static Future<void> setThemeMode(String v) async {

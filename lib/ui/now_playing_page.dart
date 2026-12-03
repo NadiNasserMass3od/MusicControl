@@ -1,4 +1,5 @@
 import 'package:audio_service/audio_service.dart';
+import '../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import 'package:just_audio/just_audio.dart' show LoopMode;
@@ -6,7 +7,7 @@ import 'package:on_audio_query_pluse/on_audio_query.dart';
 
 import '../core/settings.dart';
 import '../data/database.dart';
-import 'library_tabs.dart' show GroupPage;
+import 'songs_tab.dart' show SongList;
 import 'playlist_sheet.dart';
 import 'settings_page.dart';
 import '../data/queries.dart';
@@ -32,6 +33,8 @@ class NowPlayingPage extends StatefulWidget {
 class _NowPlayingPageState extends State<NowPlayingPage> {
   bool _lyricsView = false;
   bool _volume = false;
+  String? _drillTitle;
+  List<Song>? _drillSongs;
 
   Future<Song?> _current() async {
     final id = audioHandler.mediaItem.value?.extras?['songId'];
@@ -57,7 +60,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     final l = await db.getLyrics(songId);
     if (!mounted) return;
     if (l == null || l.plain.trim().isEmpty) {
-      showMessage(context, 'مفيش كلمات محفوظة للأغنية دي. افتحها من القائمة > الكلمات');
+      showMessage(context, tr('مفيش كلمات محفوظة للأغنية دي. افتحها من القائمة > الكلمات'));
       return;
     }
     setState(() => _lyricsView = true);
@@ -65,11 +68,11 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
 
   Future<void> _addNext() async {
     final song = await Navigator.of(context).push<Song>(
-      MaterialPageRoute<Song>(builder: (_) => const SongPickerPage()),
+      MaterialPageRoute<Song>(builder: (_) => SongPickerPage()),
     );
     if (song == null || !mounted) return;
     await withAudio(context, () => audioHandler.playNext(song));
-    if (mounted) showMessage(context, 'هتشتغل "${song.title}" بعد الأغنية دي');
+    if (mounted) showMessage(context, tr('هتشتغل "${song.title}" بعد الأغنية دي'));
   }
 
   Future<void> _sleep() async {
@@ -80,16 +83,16 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final m in const [15, 30, 45, 60, 90])
+            for (final m in [15, 30, 45, 60, 90])
               ListTile(
-                leading: const Icon(Icons.bedtime_outlined),
-                title: Text('بعد $m دقيقة'),
+                leading: Icon(Icons.bedtime_outlined),
+                title: Text(tr('بعد $m دقيقة')),
                 onTap: () => Navigator.pop(c, m),
               ),
             if (audioHandler.sleepUntil.value != null)
               ListTile(
-                leading: const Icon(Icons.timer_off_outlined),
-                title: const Text('إلغاء مؤقت النوم'),
+                leading: Icon(Icons.timer_off_outlined),
+                title: Text(tr('إلغاء مؤقت النوم')),
                 onTap: () => Navigator.pop(c, 0),
               ),
           ],
@@ -101,7 +104,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     if (mounted) {
       showMessage(
         context,
-        choice == 0 ? 'اتلغى مؤقت النوم' : 'الموسيقى هتقف بعد $choice دقيقة',
+        choice == 0 ? tr('اتلغى مؤقت النوم') : tr('الموسيقى هتقف بعد $choice دقيقة'),
       );
     }
   }
@@ -113,18 +116,18 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     await showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('تفاصيل الأغنية'),
+        title: Text(tr('تفاصيل الأغنية')),
         content: SelectableText(
           [
-            row('الاسم', song.title),
-            row('الفنان', song.artist.isEmpty ? '-' : song.artist),
-            row('الألبوم', song.album.isEmpty ? '-' : song.album),
-            row('المدة', formatDuration(song.durationMs)),
-            row('المجلد', song.folder),
-            row('الملف', song.path),
+            row(tr('الاسم'), song.title),
+            row(tr('الفنان'), song.artist.isEmpty ? '-' : song.artist),
+            row(tr('الألبوم'), song.album.isEmpty ? '-' : song.album),
+            row(tr('المدة'), formatDuration(song.durationMs)),
+            row(tr('المجلد'), song.folder),
+            row(tr('الملف'), song.path),
           ].join('\n\n'),
         ),
-        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('تمام'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('تمام')))],
       ),
     );
   }
@@ -136,11 +139,11 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     final name = album ? song.album : song.artist;
     final list = all.where((s) => (album ? s.album : s.artist) == name).toList();
     if (!mounted || list.isEmpty) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => GroupPage(title: name.isEmpty ? '-' : name, songs: list),
-      ),
-    );
+    setState(() {
+      _drillTitle = name.isEmpty ? '-' : name;
+      _drillSongs = list;
+      _lyricsView = false;
+    });
   }
 
   void _menu(String v) {
@@ -160,8 +163,8 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       case 'settings':
         Navigator.of(context).push(
           MaterialPageRoute<void>(
-            settings: const RouteSettings(name: '/settings'),
-            builder: (_) => const SettingsPage(),
+            settings: RouteSettings(name: '/settings'),
+            builder: (_) => SettingsPage(),
           ),
         );
     }
@@ -198,17 +201,17 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                 return Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                      padding: EdgeInsets.fromLTRB(8, 4, 8, 0),
                       child: Row(
                         children: [
                           IconButton(
-                            tooltip: 'تصغير',
-                            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 32),
+                            tooltip: tr('تصغير'),
+                            icon: Icon(Icons.keyboard_arrow_down_rounded, size: 32),
                             onPressed: () => Navigator.of(context).maybePop(),
                           ),
-                          const Spacer(),
+                          Spacer(),
                           IconButton(
-                            tooltip: 'الصوت',
+                            tooltip: tr('الصوت'),
                             icon: Icon(
                               _volume ? Icons.volume_up_rounded : Icons.volume_up_outlined,
                             ),
@@ -216,14 +219,14 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                           ),
                           PopupMenuButton<String>(
                             onSelected: _menu,
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(value: 'details', child: Text('تفاصيل الأغنية')),
-                              PopupMenuItem(value: 'album', child: Text('الألبوم')),
-                              PopupMenuItem(value: 'artist', child: Text('الفنان')),
-                              PopupMenuItem(value: 'lyrics', child: Text('الكلمات')),
-                              PopupMenuItem(value: 'next', child: Text('شغّل أغنية بعد دي')),
-                              PopupMenuItem(value: 'sleep', child: Text('مؤقت النوم')),
-                              PopupMenuItem(value: 'settings', child: Text('الإعدادات')),
+                            itemBuilder: (_) => [
+                              PopupMenuItem(value: 'details', child: Text(tr('تفاصيل الأغنية'))),
+                              PopupMenuItem(value: 'album', child: Text(tr('الألبوم'))),
+                              PopupMenuItem(value: 'artist', child: Text(tr('الفنان'))),
+                              PopupMenuItem(value: 'lyrics', child: Text(tr('الكلمات'))),
+                              PopupMenuItem(value: 'next', child: Text(tr('شغّل أغنية بعد دي'))),
+                              PopupMenuItem(value: 'sleep', child: Text(tr('مؤقت النوم'))),
+                              PopupMenuItem(value: 'settings', child: Text(tr('الإعدادات'))),
                             ],
                           ),
                         ],
@@ -231,7 +234,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                     ),
                     Expanded(
                       child: item == null
-                          ? const Center(child: Text('مفيش حاجة شغالة'))
+                          ? Center(child: Text(tr('مفيش حاجة شغالة')))
                           : _body(context, item, songId),
                     ),
                   ],
@@ -247,7 +250,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   Widget _body(BuildContext context, MediaItem item, int? songId) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: EdgeInsets.symmetric(horizontal: 24),
       child: Column(
         children: [
           Expanded(
@@ -255,7 +258,32 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: _lyricsView && songId != null
+                  child: _drillSongs != null
+                      ? Column(
+                          children: [
+                            Row(
+                              children: [
+                                IconButton(
+                                  icon: Icon(Icons.close_rounded),
+                                  onPressed: () => setState(() {
+                                    _drillSongs = null;
+                                    _drillTitle = null;
+                                  }),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    _drillTitle ?? '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Expanded(child: SongList(songs: _drillSongs!)),
+                          ],
+                        )
+                      : _lyricsView && songId != null
                       ? _LyricsFace(songId: songId, onTap: () => _toggleLyrics(songId))
                       : GestureDetector(
                           onTap: () => _toggleLyrics(songId),
@@ -289,31 +317,31 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           Text(
             item.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           Text(
-            item.artist ?? 'فنان غير معروف',
+            item.artist ?? tr('فنان غير معروف'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 15, color: scheme.onSurfaceVariant),
           ),
-          const Spacer(),
+          Spacer(),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
-                tooltip: 'قائمة الانتظار',
-                icon: const Icon(Icons.queue_music_rounded),
+                tooltip: tr('قائمة الانتظار'),
+                icon: Icon(Icons.queue_music_rounded),
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const QueuePage()),
+                  MaterialPageRoute<void>(builder: (_) => QueuePage()),
                 ),
               ),
               ValueListenableBuilder<Set<int>>(
@@ -321,7 +349,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                 builder: (context, favs, _) {
                   final on = songId != null && favs.contains(songId);
                   return IconButton(
-                    tooltip: 'المفضلة',
+                    tooltip: tr('المفضلة'),
                     icon: Icon(
                       on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                       color: on ? Colors.redAccent : null,
@@ -331,8 +359,8 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                 },
               ),
               IconButton(
-                tooltip: 'إضافة لقائمة تشغيل',
-                icon: const Icon(Icons.add_rounded, size: 28),
+                tooltip: tr('إضافة لقائمة تشغيل'),
+                icon: Icon(Icons.add_rounded, size: 28),
                 onPressed: songId == null
                     ? null
                     : () => showAddToPlaylistSheet(context, [songId]),
@@ -340,9 +368,9 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             ],
           ),
           _SeekBar(duration: item.duration ?? Duration.zero),
-          const SizedBox(height: 4),
-          const _Controls(),
-          const SizedBox(height: 20),
+          SizedBox(height: 4),
+          _Controls(),
+          SizedBox(height: 20),
         ],
       ),
     );
@@ -368,15 +396,15 @@ class _LyricsFace extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 IconButton(
-                  tooltip: 'تصغير الخط',
-                  icon: const Icon(Icons.text_decrease_rounded),
+                  tooltip: tr('تصغير الخط'),
+                  icon: Icon(Icons.text_decrease_rounded),
                   onPressed: () => AppSettings.setLyricsFontSize(
                     AppSettings.lyricsFontSize.value - 2,
                   ),
                 ),
                 IconButton(
-                  tooltip: 'تكبير الخط',
-                  icon: const Icon(Icons.text_increase_rounded),
+                  tooltip: tr('تكبير الخط'),
+                  icon: Icon(Icons.text_increase_rounded),
                   onPressed: () => AppSettings.setLyricsFontSize(
                     AppSettings.lyricsFontSize.value + 2,
                   ),
@@ -476,7 +504,7 @@ class _Controls extends StatelessWidget {
               StreamBuilder<bool>(
                 stream: audioHandler.shuffleStream,
                 builder: (context, snap) => IconButton(
-                  tooltip: 'عشوائي',
+                  tooltip: tr('عشوائي'),
                   icon: Icon(
                     Icons.shuffle_rounded,
                     color: (snap.data ?? false)
@@ -488,19 +516,19 @@ class _Controls extends StatelessWidget {
               ),
               IconButton(
                 iconSize: 40,
-                icon: const Icon(Icons.skip_previous_rounded),
+                icon: Icon(Icons.skip_previous_rounded),
                 onPressed: audioHandler.skipToPrevious,
               ),
-              const SizedBox(width: 16),
+              SizedBox(width: 16),
               IconButton(
                 iconSize: 64,
                 icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
                 onPressed: playing ? audioHandler.pause : audioHandler.play,
               ),
-              const SizedBox(width: 16),
+              SizedBox(width: 16),
               IconButton(
                 iconSize: 40,
-                icon: const Icon(Icons.skip_next_rounded),
+                icon: Icon(Icons.skip_next_rounded),
                 onPressed: audioHandler.skipToNext,
               ),
               StreamBuilder<LoopMode>(
@@ -508,7 +536,7 @@ class _Controls extends StatelessWidget {
                 builder: (context, snap) {
                   final mode = snap.data ?? LoopMode.off;
                   return IconButton(
-                    tooltip: 'تكرار',
+                    tooltip: tr('تكرار'),
                     icon: Icon(
                       mode == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
                       color: mode == LoopMode.off

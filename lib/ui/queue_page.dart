@@ -1,4 +1,5 @@
 import 'package:audio_service/audio_service.dart';
+import '../core/i18n.dart';
 import 'package:flutter/material.dart';
 
 import 'package:on_audio_query_pluse/on_audio_query.dart';
@@ -18,11 +19,11 @@ class QueuePage extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('مسح القائمة؟'),
-        content: const Text('هيقف التشغيل وتتفضى قائمة الانتظار.'),
+        title: Text(tr('مسح القائمة؟')),
+        content: Text(tr('هيقف التشغيل وتتفضى قائمة الانتظار.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('لا')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('امسح')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لا'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('امسح'))),
         ],
       ),
     );
@@ -31,27 +32,27 @@ class QueuePage extends StatelessWidget {
 
   Future<void> _add(BuildContext context) async {
     final song = await Navigator.of(context).push<Song>(
-      MaterialPageRoute<Song>(builder: (_) => const SongPickerPage()),
+      MaterialPageRoute<Song>(builder: (_) => SongPickerPage()),
     );
     if (song == null || !context.mounted) return;
     await withAudio(context, () => audioHandler.addToQueue(song));
-    showMessage(context, 'اتضافت لآخر القائمة');
+    showMessage(context, tr('اتضافت لآخر القائمة'));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('قائمة الانتظار'),
+        title: Text(tr('قائمة الانتظار')),
         actions: [
           IconButton(
-            tooltip: 'إضافة أغنية',
-            icon: const Icon(Icons.add_rounded),
+            tooltip: tr('إضافة أغنية'),
+            icon: Icon(Icons.add_rounded),
             onPressed: () => _add(context),
           ),
           IconButton(
-            tooltip: 'مسح القائمة',
-            icon: const Icon(Icons.delete_sweep_outlined),
+            tooltip: tr('مسح القائمة'),
+            icon: Icon(Icons.delete_sweep_outlined),
             onPressed: () => _clear(context),
           ),
         ],
@@ -59,13 +60,13 @@ class QueuePage extends StatelessWidget {
       body: StreamBuilder<List<MediaItem>>(
         stream: audioHandler.queue,
         builder: (context, queueSnap) {
-          final items = queueSnap.data ?? const <MediaItem>[];
+          final items = queueSnap.data ?? <MediaItem>[];
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  'القائمة فاضية. شغّل أغنية أو اضغط + عشان تضيف.',
+                  tr('القائمة فاضية. شغّل أغنية أو اضغط + عشان تضيف.'),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -79,24 +80,24 @@ class QueuePage extends StatelessWidget {
               return Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(Gap.page, 8, Gap.page, 4),
+                    padding: EdgeInsetsDirectional.fromSTEB(Gap.page, 8, Gap.page, 4),
                     child: SizedBox(
                       height: 40,
                       child: Row(
                         children: [
                           Icon(Icons.sort_rounded, color: scheme.onSurfaceVariant),
-                          const SizedBox(width: 10),
+                          SizedBox(width: 10),
                           Text(
-                            'ترتيب مخصص',
+                            tr('ترتيب مخصص'),
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
-                          const Spacer(),
+                          Spacer(),
                           Text(
                             '${(current ?? 0) + 1}/${items.length}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            style: TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ],
                       ),
@@ -119,7 +120,7 @@ class QueuePage extends StatelessWidget {
                           index: i,
                           child: ListTile(
                             contentPadding:
-                                const EdgeInsetsDirectional.only(start: Gap.page, end: 0),
+                                EdgeInsetsDirectional.only(start: Gap.page, end: 0),
                             leading: ArtTile(
                               child: sid is int
                                   ? QueryArtworkWidget(
@@ -147,7 +148,7 @@ class QueuePage extends StatelessWidget {
                               ),
                             ),
                             subtitle: Text(
-                              it.artist ?? 'فنان غير معروف',
+                              it.artist ?? tr('فنان غير معروف'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: active ? TextStyle(color: scheme.primary) : null,
@@ -158,15 +159,15 @@ class QueuePage extends StatelessWidget {
                               children: [
                                 ReorderableDragStartListener(
                                   index: i,
-                                  child: const Padding(
+                                  child: Padding(
                                     padding: EdgeInsets.all(8),
                                     child: Icon(Icons.drag_handle_rounded),
                                   ),
                                 ),
                                 PopupMenuButton<String>(
                                   onSelected: (_) => audioHandler.removeFromQueue(i),
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem(value: 'remove', child: Text('إزالة من القائمة')),
+                                  itemBuilder: (_) => [
+                                    PopupMenuItem(value: 'remove', child: Text(tr('إزالة من القائمة'))),
                                   ],
                                 ),
                               ],

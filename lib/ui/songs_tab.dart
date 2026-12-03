@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../core/i18n.dart';
 
 import 'package:flutter/material.dart';
 
@@ -30,8 +31,8 @@ class SongList extends StatelessWidget {
     if (songs.isEmpty) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(emptyText, textAlign: TextAlign.center),
+          padding: EdgeInsets.all(24),
+          child: Text(tr(emptyText), textAlign: TextAlign.center),
         ),
       );
     }
@@ -89,7 +90,7 @@ class SongsTab extends StatelessWidget {
     return StreamBuilder<List<Song>>(
       stream: db.watchAllSongs(),
       builder: (context, snap) {
-        final all = snap.data ?? const <Song>[];
+        final all = snap.data ?? <Song>[];
         return ValueListenableBuilder<String>(
           valueListenable: AppSettings.songSort,
           builder: (context, by, _) {
@@ -97,14 +98,14 @@ class SongsTab extends StatelessWidget {
             return Column(
               children: [
                 SortRow(
-                  label: songSortOptions[by] ?? '',
-                  countText: '${songs.length} أغنية',
+                  label: tr(songSortOptions[by] ?? ''),
+                  countText: tr('${songs.length} أغنية'),
                 ),
                 Expanded(
                   child: SongList(
                     songs: songs,
                     rail: by == 'title',
-                    emptyText: 'مفيش أغاني لسه. حط ملفات موسيقى على الموبايل واضغط تحديث المكتبة.',
+                    emptyText: tr('مفيش أغاني لسه. حط ملفات موسيقى على الموبايل واضغط تحديث المكتبة.'),
                   ),
                 ),
               ],
@@ -123,7 +124,7 @@ class RecentTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return StreamBuilder<List<Song>>(
       stream: db.watchRecentSongs(),
-      builder: (context, snap) => SongList(songs: snap.data ?? const <Song>[]),
+      builder: (context, snap) => SongList(songs: snap.data ?? <Song>[]),
     );
   }
 }
@@ -136,13 +137,13 @@ class MostPlayedTab extends StatelessWidget {
     return StreamBuilder<List<SongCount>>(
       stream: db.watchMostPlayed(),
       builder: (context, snap) {
-        final rows = snap.data ?? const <SongCount>[];
+        final rows = snap.data ?? <SongCount>[];
         if (rows.isEmpty) {
-          return const Center(
+          return Center(
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Text(
-                'لسه مفيش أغاني اتسمعت. الأغنية بتتحسب بعد ما تسمع 30 ثانية منها.',
+                tr('لسه مفيش أغاني اتسمعت. الأغنية بتتحسب بعد ما تسمع 30 ثانية منها.'),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -154,7 +155,7 @@ class MostPlayedTab extends StatelessWidget {
           itemExtent: Gap.row,
           itemBuilder: (context, i) => SongTile(
             song: rows[i].song,
-            trailingText: '${rows[i].count} مرة',
+            trailingText: tr('${rows[i].count} مرة'),
             onTap: () => playFrom(context, songs, i),
           ),
         );
@@ -174,8 +175,8 @@ class FavoritesTab extends StatelessWidget {
         key: ValueKey(ids.length),
         future: db.songsByIds(ids.toList()),
         builder: (context, snap) => SongList(
-          songs: snap.data ?? const <Song>[],
-          emptyText: 'لسه مفيش أغاني مفضلة. اضغط على القلب في شاشة التشغيل.',
+          songs: snap.data ?? <Song>[],
+          emptyText: tr('لسه مفيش أغاني مفضلة. اضغط على القلب في شاشة التشغيل.'),
         ),
       ),
     );

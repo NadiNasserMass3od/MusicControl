@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/i18n.dart';
 
 import '../data/database.dart';
 import '../data/queries.dart';
@@ -20,12 +21,12 @@ class PlaylistsTab extends StatelessWidget {
     return StreamBuilder<List<PlaylistInfo>>(
       stream: db.watchPlaylists(),
       builder: (context, snap) {
-        final lists = snap.data ?? const <PlaylistInfo>[];
+        final lists = snap.data ?? <PlaylistInfo>[];
         return ListView(
           children: [
             ListTile(
-              leading: const Icon(Icons.add_rounded),
-              title: const Text('قائمة تشغيل جديدة'),
+              leading: Icon(Icons.add_rounded),
+              title: Text(tr('قائمة تشغيل جديدة')),
               onTap: () async {
                 final name = await askPlaylistName(context);
                 if (name != null) await db.createPlaylist(name);
@@ -33,16 +34,16 @@ class PlaylistsTab extends StatelessWidget {
             ),
             for (final p in lists)
               ListTile(
-                leading: const Icon(Icons.queue_music_rounded),
+                leading: Icon(Icons.queue_music_rounded),
                 title: Text(p.name),
-                subtitle: Text('${p.count} أغنية'),
+                subtitle: Text(tr('${p.count} أغنية')),
                 onTap: () => open(
                   p.name,
                   StreamBuilder<List<Song>>(
                     stream: db.watchPlaylistSongs(p.id),
                     builder: (context, snap) => SongList(
-                      songs: snap.data ?? const <Song>[],
-                      emptyText: 'القائمة فاضية. ضيف أغاني من قايمة ⋮ جنب أي أغنية.',
+                      songs: snap.data ?? <Song>[],
+                      emptyText: tr('القائمة فاضية. ضيف أغاني من قايمة ⋮ جنب أي أغنية.'),
                       onRemove: (s) => db.removeFromPlaylist(p.id, s.id),
                     ),
                   ),
@@ -53,9 +54,9 @@ class PlaylistsTab extends StatelessWidget {
                 ),
                 trailing: PopupMenuButton<String>(
                   onSelected: (v) => _menu(context, p, v),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'rename', child: Text('تغيير الاسم')),
-                    PopupMenuItem(value: 'delete', child: Text('حذف القائمة')),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'rename', child: Text(tr('تغيير الاسم'))),
+                    PopupMenuItem(value: 'delete', child: Text(tr('حذف القائمة'))),
                   ],
                 ),
               ),
@@ -80,11 +81,11 @@ Future<bool> confirmDelete(BuildContext context, String name) async {
   final res = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('حذف "$name"؟'),
-      content: const Text('القائمة بس هتتحذف، الأغاني هتفضل على موبايلك.'),
+      title: Text(tr('حذف "$name"؟')),
+      content: Text(tr('القائمة بس هتتحذف، الأغاني هتفضل على موبايلك.')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('إلغاء'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('حذف'))),
       ],
     ),
   );
@@ -102,21 +103,21 @@ class PlaylistPage extends StatelessWidget {
     return StreamBuilder<List<Song>>(
       stream: db.watchPlaylistSongs(id),
       builder: (context, snap) {
-        final songs = snap.data ?? const <Song>[];
+        final songs = snap.data ?? <Song>[];
         return Scaffold(
           appBar: AppBar(
             title: Text(name),
             actions: [
               IconButton(
-                tooltip: 'تشغيل الكل',
-                icon: const Icon(Icons.play_arrow_rounded),
+                tooltip: tr('تشغيل الكل'),
+                icon: Icon(Icons.play_arrow_rounded),
                 onPressed: songs.isEmpty ? null : () => playFrom(context, songs, 0),
               ),
             ],
           ),
           body: SongList(
             songs: songs,
-            emptyText: 'القائمة فاضية. ضيف أغاني من قايمة ⋮ جنب أي أغنية.',
+            emptyText: tr('القائمة فاضية. ضيف أغاني من قايمة ⋮ جنب أي أغنية.'),
             onRemove: (s) => db.removeFromPlaylist(id, s.id),
           ),
         );

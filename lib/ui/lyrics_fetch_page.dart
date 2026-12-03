@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import '../core/i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -64,15 +65,15 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
       setState(() {
         _results = r;
         if (r.isEmpty) {
-          _message = 'مالقيتش كلمات بالبيانات دي. جرب تعدل الاسم أو تشيل الفنان.';
+          _message = tr('مالقيتش كلمات بالبيانات دي. جرب تعدل الاسم أو تشيل الفنان.');
         } else if (_service.lastFailed.isNotEmpty) {
-          _message = 'مصادر ماردتش: ${_service.lastFailed.join('، ')}';
+          _message = tr('مصادر ماردتش: ${_service.lastFailed.join(", ")}');
         }
       });
     } on LyricsException catch (e) {
-      if (mounted) setState(() => _message = e.message);
+      if (mounted) setState(() => _message = tr(e.message));
     } catch (e) {
-      if (mounted) setState(() => _message = 'حصل خطأ: $e');
+      if (mounted) setState(() => _message = tr('حصل خطأ: $e'));
     } finally {
       if (mounted) setState(() => _searching = false);
     }
@@ -98,7 +99,7 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
       );
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
-      if (mounted) setState(() => _message = 'تعذر الحفظ: $e');
+      if (mounted) setState(() => _message = tr('تعذر الحفظ: $e'));
     }
   }
 
@@ -108,9 +109,9 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('جلب الكلمات')),
+      appBar: AppBar(title: Text(tr('جلب الكلمات'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           Form(
             key: _form,
@@ -119,35 +120,35 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
                 TextFormField(
                   controller: _title,
                   textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'اسم الأغنية (مطلوب)',
+                  decoration: InputDecoration(
+                    labelText: tr('اسم الأغنية (مطلوب)'),
                     prefixIcon: Icon(Icons.music_note_rounded),
                   ),
                   validator: (v) =>
-                      (v ?? '').trim().isEmpty ? 'اكتب اسم الأغنية' : null,
+                      (v ?? '').trim().isEmpty ? tr('اكتب اسم الأغنية') : null,
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 TextFormField(
                   controller: _artist,
                   textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'الفنان (اختياري)',
+                  decoration: InputDecoration(
+                    labelText: tr('الفنان (اختياري)'),
                     prefixIcon: Icon(Icons.person_rounded),
                   ),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
                       child: TextFormField(
                         controller: _album,
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'الألبوم (اختياري)',
+                        decoration: InputDecoration(
+                          labelText: tr('الألبوم (اختياري)'),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    SizedBox(width: 12),
                     SizedBox(
                       width: 130,
                       child: TextFormField(
@@ -157,39 +158,39 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
                           FilteringTextInputFormatter.digitsOnly,
                           LengthLimitingTextInputFormatter(4),
                         ],
-                        decoration: const InputDecoration(labelText: 'السنة'),
+                        decoration: InputDecoration(labelText: tr('السنة')),
                         validator: (v) {
                           final t = (v ?? '').trim();
-                          return t.isEmpty || t.length == 4 ? null : '4 أرقام';
+                          return t.isEmpty || t.length == 4 ? null : tr('4 أرقام');
                         },
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
                 FilledButton.icon(
                   onPressed: _searching ? null : _search,
-                  icon: const Icon(Icons.search_rounded),
-                  label: Text(_searching ? 'بدور...' : 'دوّر على الكلمات'),
+                  icon: Icon(Icons.search_rounded),
+                  label: Text(_searching ? tr('بدور...') : tr('دوّر على الكلمات')),
                 ),
               ],
             ),
           ),
           if (_searching)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(24),
               child: Center(child: CircularProgressIndicator()),
             ),
           if (_message != null)
             Padding(
-              padding: const EdgeInsets.only(top: 16),
+              padding: EdgeInsets.only(top: 16),
               child: Text(_message!, textAlign: TextAlign.center),
             ),
           if (_results != null && _results!.isNotEmpty) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+              padding: EdgeInsets.fromLTRB(4, 20, 4, 8),
               child: Text(
-                'اختار النسخة الصح (${_results!.length})',
+                tr('اختار النسخة الصح (${_results!.length})'),
                 style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
@@ -197,13 +198,13 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 onPressed: _searching ? null : () => _search(refresh: true),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('بحث جديد (من غير الحفظ)'),
+                icon: Icon(Icons.refresh_rounded, size: 18),
+                label: Text(tr('بحث جديد (من غير الحفظ)')),
               ),
             ),
             for (final c in _results!)
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: EdgeInsets.only(bottom: 10),
                 child: Material(
                   color: scheme.surfaceContainer,
                   borderRadius: BorderRadius.circular(20),
@@ -211,7 +212,7 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
                   child: InkWell(
                     onTap: () => _pick(c),
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.all(16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -222,12 +223,12 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
                                   c.track,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                  style: TextStyle(fontWeight: FontWeight.w700),
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              SizedBox(width: 8),
                               Container(
-                                padding: const EdgeInsets.symmetric(
+                                padding: EdgeInsets.symmetric(
                                   horizontal: 10,
                                   vertical: 3,
                                 ),
@@ -245,17 +246,17 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 2),
+                          SizedBox(height: 2),
                           Text(
                             [
                               if (c.artist.isNotEmpty) c.artist,
                               if (c.album.isNotEmpty) c.album,
                               if (c.seconds > 0) _fmt(c.seconds),
-                              if (c.synced != null) 'متزامنة',
+                              if (c.synced != null) tr('متزامنة'),
                             ].join(' • '),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
-                          const SizedBox(height: 8),
+                          SizedBox(height: 8),
                           Text(
                             c.plain.split('\n').take(2).join('\n'),
                             maxLines: 2,

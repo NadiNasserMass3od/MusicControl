@@ -13,14 +13,17 @@ class MusicControlApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<String>(
-      valueListenable: AppSettings.themeMode,
-      builder: (context, mode, _) => _app(mode),
+      valueListenable: AppSettings.language,
+      builder: (context, lang, _) => ValueListenableBuilder<String>(
+        valueListenable: AppSettings.themeMode,
+        builder: (context, mode, _) => _app(mode, lang),
+      ),
     );
   }
 
-  Widget _app(String mode) {
+  Widget _app(String mode, String lang) {
     return MaterialApp(
-      title: 'مشغل الموسيقى',
+      title: lang == 'en' ? 'Music Player' : 'مشغل الموسيقى',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: messengerKey,
       navigatorKey: navKey,
@@ -50,8 +53,8 @@ class MusicControlApp extends StatelessWidget {
           );
         },
       ),
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar')],
+      locale: Locale(lang),
+      supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,

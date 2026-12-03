@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/i18n.dart';
 import 'package:on_audio_query_pluse/on_audio_query.dart';
 
 import '../core/settings.dart';
@@ -74,18 +75,18 @@ class AlbumsTab extends StatelessWidget {
         builder: (context, by, _) {
           final groups = _sortGroups(
             _groupSongs(
-              snap.data ?? const <Song>[],
+              snap.data ?? <Song>[],
               (s) => s.album,
-              'ألبوم غير معروف',
-              (s) => s.artist.isEmpty ? 'فنان غير معروف' : s.artist,
+              tr('ألبوم غير معروف'),
+              (s) => s.artist.isEmpty ? tr('فنان غير معروف') : s.artist,
             ),
             by,
           );
           return Column(
             children: [
               SortRow(
-                label: groupSortOptions[by] ?? '',
-                countText: '${groups.length} ألبوم',
+                label: tr(groupSortOptions[by] ?? ''),
+                countText: tr('${groups.length} ألبوم'),
               ),
               Expanded(child: _AlbumGrid(groups: groups, open: open)),
             ],
@@ -112,9 +113,9 @@ class ArtistsTab extends StatelessWidget {
         builder: (context, by, _) {
           final groups = _sortGroups(
             _groupSongs(
-              snap.data ?? const <Song>[],
+              snap.data ?? <Song>[],
               (s) => s.artist,
-              'فنان غير معروف',
+              tr('فنان غير معروف'),
               (s) => '',
             ),
             by,
@@ -122,8 +123,8 @@ class ArtistsTab extends StatelessWidget {
           return Column(
             children: [
               SortRow(
-                label: groupSortOptions[by] ?? '',
-                countText: '${groups.length} فنان',
+                label: tr(groupSortOptions[by] ?? ''),
+                countText: tr('${groups.length} فنان'),
               ),
               Expanded(
                 child: _GroupList(
@@ -131,7 +132,7 @@ class ArtistsTab extends StatelessWidget {
                   icon: Icons.person_outline_rounded,
                   open: open,
                   rail: by == 'name',
-                  metaOf: (g) => '${g.albums.length} ألبوم | ${g.songs.length} أغنية',
+                  metaOf: (g) => tr('${g.albums.length} ألبوم | ${g.songs.length} أغنية'),
                 ),
               ),
             ],
@@ -150,7 +151,7 @@ class FoldersTab extends StatelessWidget {
   Widget _card(BuildContext context, OpenDrill open, String title, List<Song> songs, IconData icon) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 14),
+      padding: EdgeInsetsDirectional.only(end: 14),
       child: InkWell(
         borderRadius: BorderRadius.circular(28),
         onTap: songs.isEmpty
@@ -174,14 +175,14 @@ class FoldersTab extends StatelessWidget {
                 ),
                 child: Icon(icon, size: 56, color: scheme.onSurface),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                style: TextStyle(fontWeight: FontWeight.w700),
               ),
-              Text('${songs.length} أغنية', style: Theme.of(context).textTheme.bodySmall),
+              Text(tr('${songs.length} أغنية'), style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
         ),
@@ -201,9 +202,9 @@ class FoldersTab extends StatelessWidget {
         valueListenable: AppSettings.groupSort,
         builder: (context, by, _) {
           final map = <String, _Group>{};
-          for (final s in snap.data ?? const <Song>[]) {
+          for (final s in snap.data ?? <Song>[]) {
             final parts = s.folder.split('/').where((p) => p.isNotEmpty).toList();
-            final name = parts.isEmpty ? 'غير معروف' : parts.last;
+            final name = parts.isEmpty ? tr('غير معروف') : parts.last;
             final parent = parts.length >= 2 ? parts[parts.length - 2] : '';
             map.putIfAbsent(s.folder, () => _Group(name, parent, s.folder)).songs.add(s);
           }
@@ -216,8 +217,8 @@ class FoldersTab extends StatelessWidget {
           return Column(
             children: [
               SortRow(
-                label: groupSortOptions[by] ?? '',
-                countText: '${groups.length} مجلد',
+                label: tr(groupSortOptions[by] ?? ''),
+                countText: tr('${groups.length} مجلد'),
               ),
               Expanded(
                 child: _GroupList(
@@ -225,23 +226,23 @@ class FoldersTab extends StatelessWidget {
                   icon: Icons.folder_outlined,
                   open: open,
                   rail: by == 'name',
-                  emptyText: 'مفيش مجلدات ظاهرة. من النقط التلاتة تقدر تظهرها.',
+                  emptyText: tr('مفيش مجلدات ظاهرة. من النقط التلاتة تقدر تظهرها.'),
                   metaOf: (g) => g.subFolders > 0
-                      ? '${g.subFolders} مجلد | ${g.songs.length} أغنية'
-                      : '${g.songs.length} أغنية',
+                      ? tr('${g.subFolders} مجلد | ${g.songs.length} أغنية')
+                      : tr('${g.songs.length} أغنية'),
                   header: SizedBox(
                     height: 196,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsetsDirectional.fromSTEB(Gap.page, 12, 8, 8),
+                      padding: EdgeInsetsDirectional.fromSTEB(Gap.page, 12, 8, 8),
                       children: [
                         StreamBuilder<List<Song>>(
                           stream: db.watchRecentSongs(),
                           builder: (c, r) => _card(
                             c,
                             open,
-                            'أضيفت مؤخراً',
-                            r.data ?? const <Song>[],
+                            tr('أضيفت مؤخراً'),
+                            r.data ?? <Song>[],
                             Icons.schedule_rounded,
                           ),
                         ),
@@ -250,8 +251,8 @@ class FoldersTab extends StatelessWidget {
                           builder: (c, r) => _card(
                             c,
                             open,
-                            'الأكثر تشغيلاً',
-                            (r.data ?? const <SongCount>[]).map((e) => e.song).toList(),
+                            tr('الأكثر تشغيلاً'),
+                            (r.data ?? <SongCount>[]).map((e) => e.song).toList(),
                             Icons.trending_up_rounded,
                           ),
                         ),
@@ -291,7 +292,7 @@ class _GroupList extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final list = groups.isEmpty
-        ? Center(child: Text(emptyText))
+        ? Center(child: Text(tr(emptyText)))
         : IndexedListView(
             count: groups.length,
             showRail: rail,
@@ -305,13 +306,13 @@ class _GroupList extends StatelessWidget {
                   ),
                 ),
                 child: ListTile(
-                  contentPadding: const EdgeInsetsDirectional.only(start: Gap.page, end: 12),
+                  contentPadding: EdgeInsetsDirectional.only(start: Gap.page, end: 12),
                   leading: ArtTile(child: Icon(icon, color: scheme.onSurface)),
                   title: Text(
                     g.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(metaOf(g), maxLines: 1, overflow: TextOverflow.ellipsis),
                   onTap: () => open(
@@ -342,8 +343,8 @@ class GroupPage extends StatelessWidget {
         title: Text(title),
         actions: [
           IconButton(
-            tooltip: 'تشغيل الكل',
-            icon: const Icon(Icons.play_arrow_rounded),
+            tooltip: tr('تشغيل الكل'),
+            icon: Icon(Icons.play_arrow_rounded),
             onPressed: () => playFrom(context, songs, 0),
           ),
         ],
@@ -362,11 +363,11 @@ class _AlbumGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (groups.isEmpty) return const Center(child: Text('مفيش حاجة لسه'));
+    if (groups.isEmpty) return Center(child: Text(tr('مفيش حاجة لسه')));
     final scheme = Theme.of(context).colorScheme;
     return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(Gap.page, 8, Gap.page, 16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      padding: EdgeInsets.fromLTRB(Gap.page, 8, Gap.page, 16),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         mainAxisSpacing: 18,
         crossAxisSpacing: 16,
@@ -407,15 +408,15 @@ class _AlbumGrid extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 g.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                style: TextStyle(fontWeight: FontWeight.w700),
               ),
               Text(
-                '${g.subtitle} | ${g.songs.length} أغنية',
+                tr('${g.subtitle} | ${g.songs.length} أغنية'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall,

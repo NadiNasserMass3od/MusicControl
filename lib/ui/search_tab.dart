@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../core/i18n.dart';
 
 import 'package:flutter/material.dart';
 
@@ -54,7 +55,7 @@ class _SearchTabState extends State<SearchTab> {
 
   void _changed() {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 250), _run);
+    _debounce = Timer(Duration(milliseconds: 250), _run);
   }
 
   void _run() {
@@ -65,7 +66,7 @@ class _SearchTabState extends State<SearchTab> {
   Future<_Hits> _search(String text, bool lyrics) async {
     final nq = normalizeArabic(text);
     final fts = buildFtsQuery(text);
-    if (nq.isEmpty || fts == null) return const _Hits([], [], {});
+    if (nq.isEmpty || fts == null) return _Hits([], [], {});
     // Songs: phrase anywhere first, then every word as a word start.
     final metaIds = _merge(await db.metaPhraseIds(nq), await db.searchSongIds(fts));
     final metaSet = metaIds.toSet();
@@ -98,7 +99,7 @@ class _SearchTabState extends State<SearchTab> {
 
   Widget _chip(String label, _Scope scope) {
     return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 8),
+      padding: EdgeInsetsDirectional.only(end: 8),
       child: ChoiceChip(
         label: Text(label),
         selected: _scope == scope,
@@ -108,7 +109,7 @@ class _SearchTabState extends State<SearchTab> {
   }
 
   Widget _header(String text) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+        padding: EdgeInsets.fromLTRB(20, 14, 20, 6),
         child: Text(
           text,
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -121,14 +122,14 @@ class _SearchTabState extends State<SearchTab> {
   Widget _results(_Hits hits) {
     final showSongs = _scope != _Scope.lyrics;
     final showLyrics = _scope != _Scope.songs;
-    final songs = showSongs ? hits.songs : const <Song>[];
-    final lyricSongs = showLyrics ? hits.lyricSongs : const <Song>[];
+    final songs = showSongs ? hits.songs : <Song>[];
+    final lyricSongs = showLyrics ? hits.lyricSongs : <Song>[];
     if (songs.isEmpty && lyricSongs.isEmpty) {
-      return const Center(child: Text('مفيش نتايج'));
+      return Center(child: Text(tr('مفيش نتايج')));
     }
     final items = <Widget>[];
     if (songs.isNotEmpty) {
-      items.add(_header('الأغاني (${songs.length})'));
+      items.add(_header(tr('الأغاني (${songs.length})')));
       for (var i = 0; i < songs.length; i++) {
         items.add(
           SongTile(song: songs[i], onTap: () => playFrom(context, songs, i)),
@@ -136,7 +137,7 @@ class _SearchTabState extends State<SearchTab> {
       }
     }
     if (lyricSongs.isNotEmpty) {
-      items.add(_header('في الكلمات (${lyricSongs.length})'));
+      items.add(_header(tr('في الكلمات (${lyricSongs.length})')));
       for (var i = 0; i < lyricSongs.length; i++) {
         items.add(
           SongTile(
@@ -155,19 +156,19 @@ class _SearchTabState extends State<SearchTab> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: TextField(
             controller: _controller,
             autofocus: widget.autofocus,
             onChanged: (_) => _changed(),
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: 'ابحث بالاسم أو الفنان أو كلمات الأغنية',
-              prefixIcon: const Icon(Icons.search_rounded),
+              hintText: tr('ابحث بالاسم أو الفنان أو كلمات الأغنية'),
+              prefixIcon: Icon(Icons.search_rounded),
               suffixIcon: _controller.text.isEmpty
                   ? null
                   : IconButton(
-                      icon: const Icon(Icons.clear_rounded),
+                      icon: Icon(Icons.clear_rounded),
                       onPressed: () {
                         _controller.clear();
                         _run();
@@ -177,12 +178,12 @@ class _SearchTabState extends State<SearchTab> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Row(
             children: [
-              _chip('الكل', _Scope.all),
-              _chip('الأغاني', _Scope.songs),
-              _chip('الكلمات', _Scope.lyrics),
+              _chip(tr('الكل'), _Scope.all),
+              _chip(tr('الأغاني'), _Scope.songs),
+              _chip(tr('الكلمات'), _Scope.lyrics),
             ],
           ),
         ),
@@ -194,18 +195,18 @@ class _SearchTabState extends State<SearchTab> {
               final count = snap.data ?? 0;
               final String note;
               if (!on) {
-                note = 'البحث في الكلمات مقفول من الإعدادات';
+                note = tr('البحث في الكلمات مقفول من الإعدادات');
               } else if (count == 0) {
-                note = 'لسه مفيش كلمات محفوظة. الكلمات اللي على الموبايل بتتضاف تلقائي.';
+                note = tr('لسه مفيش كلمات محفوظة. الكلمات اللي على الموبايل بتتضاف تلقائي.');
               } else {
-                note = 'بيدور كمان في كلمات $count أغنية';
+                note = tr('بيدور كمان في كلمات $count أغنية');
               }
               return Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
                 child: Row(
                   children: [
-                    const Icon(Icons.lyrics_outlined, size: 16),
-                    const SizedBox(width: 8),
+                    Icon(Icons.lyrics_outlined, size: 16),
+                    SizedBox(width: 8),
                     Expanded(
                       child: Text(note, style: Theme.of(context).textTheme.bodySmall),
                     ),
@@ -217,15 +218,15 @@ class _SearchTabState extends State<SearchTab> {
         ),
         Expanded(
           child: _future == null
-              ? const Center(child: Text('اكتب أي كلمة من اسم الأغنية أو من كلماتها'))
+              ? Center(child: Text(tr('اكتب أي كلمة من اسم الأغنية أو من كلماتها')))
               : FutureBuilder<_Hits>(
                   future: _future,
                   builder: (context, snap) {
                     if (snap.hasError) {
-                      return Center(child: Text('خطأ في البحث: ${snap.error}'));
+                      return Center(child: Text(tr('خطأ في البحث: ${snap.error}')));
                     }
                     if (!snap.hasData) {
-                      return const Center(child: CircularProgressIndicator());
+                      return Center(child: CircularProgressIndicator());
                     }
                     return _results(snap.data!);
                   },

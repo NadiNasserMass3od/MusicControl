@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../core/i18n.dart';
 
 import 'package:flutter/material.dart';
 
@@ -36,24 +37,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _blocked = false;
 
   static Widget _tabBody(String key) => switch (key) {
-        'favorites' => const FavoritesTab(),
-        'songs' => const SongsTab(),
-        'albums' => const AlbumsTab(),
-        'artists' => const ArtistsTab(),
-        'playlists' => const PlaylistsTab(),
-        'folders' => const FoldersTab(),
-        'lyrics' => const LyricsTab(),
-        'mostPlayed' => const MostPlayedTab(),
-        'recent' => const RecentTab(),
-        _ => const SearchTab(),
+        'favorites' => FavoritesTab(),
+        'songs' => SongsTab(),
+        'albums' => AlbumsTab(),
+        'artists' => ArtistsTab(),
+        'playlists' => PlaylistsTab(),
+        'folders' => FoldersTab(),
+        'lyrics' => LyricsTab(),
+        'mostPlayed' => MostPlayedTab(),
+        'recent' => RecentTab(),
+        _ => SearchTab(),
       };
 
   void _openSearch() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('بحث')),
-          body: const SearchTab(autofocus: true),
+          appBar: AppBar(title: Text(tr('بحث'))),
+          body: SearchTab(autofocus: true),
         ),
       ),
     );
@@ -62,8 +63,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void _openSettings() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        settings: const RouteSettings(name: '/settings'),
-        builder: (_) => const SettingsPage(),
+        settings: RouteSettings(name: '/settings'),
+        builder: (_) => SettingsPage(),
       ),
     );
   }
@@ -149,37 +150,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget _permissionScreen() {
     final String message;
     if (_blocked) {
-      message = 'الإذن اتقفل من إعدادات الأندرويد. افتح الإعدادات، '
-          'ادخل على "الأذونات" وفعّل إذن الموسيقى والصوت، وارجع للتطبيق.';
+      message = tr('الإذن اتقفل من إعدادات الأندرويد. افتح الإعدادات، ادخل على "الأذونات" وفعّل إذن الموسيقى والصوت، وارجع للتطبيق.');
     } else if (_askedBefore) {
-      message = 'من غير الإذن التطبيق مش هيعرف يعرض أغانيك. '
-          'اضغط "اسمح بالوصول" وجرب تاني، أو فعّله من الإعدادات.';
+      message = tr('من غير الإذن التطبيق مش هيعرف يعرض أغانيك. اضغط "اسمح بالوصول" وجرب تاني، أو فعّله من الإعدادات.');
     } else {
-      message = 'التطبيق محتاج إذن قراءة الأغاني اللي على موبايلك عشان يعرضها. '
-          'أندرويد هيسأل عن "الموسيقى والصوت" وعن "الصور والفيديو" كمان، '
-          'اسمح بالاتنين (التطبيق مش بيقرا صورك، ده شرط من مكتبة قراءة الأغاني).';
+      message = tr('التطبيق محتاج إذن قراءة الأغاني اللي على موبايلك عشان يعرضها. أندرويد هيسأل عن "الموسيقى والصوت" وعن "الصور والفيديو" كمان، اسمح بالاتنين (التطبيق مش بيقرا صورك، ده شرط من مكتبة قراءة الأغاني).');
     }
     return Scaffold(
       body: Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.library_music_rounded, size: 64),
-              const SizedBox(height: 16),
+              Icon(Icons.library_music_rounded, size: 64),
+              SizedBox(height: 16),
               Text(message, textAlign: TextAlign.center),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               if (!_blocked)
                 FilledButton(
                   onPressed: _ask,
-                  child: const Text('اسمح بالوصول'),
+                  child: Text(tr('اسمح بالوصول')),
                 ),
               if (_blocked || _askedBefore) ...[
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: _scanner.openSettings,
-                  child: const Text('فتح إعدادات التطبيق'),
+                  child: Text(tr('فتح إعدادات التطبيق')),
                 ),
               ],
             ],
@@ -192,7 +189,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (_allowed == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_allowed == false) return _permissionScreen();
     return ValueListenableBuilder<List<String>>(
@@ -207,15 +204,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             length: tabs.length,
             child: Scaffold(
               appBar: AppBar(
-                title: const Text('مشغل الموسيقى'),
+                title: Text(tr('مشغل الموسيقى')),
                 actions: [
                   IconButton(
-                    tooltip: 'بحث',
-                    icon: const Icon(Icons.search_outlined),
+                    tooltip: tr('بحث'),
+                    icon: Icon(Icons.search_outlined),
                     onPressed: _openSearch,
                   ),
                   if (_scanning)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(14),
                       child: SizedBox(
                         width: 20,
@@ -229,14 +226,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     onSettings: _openSettings,
                     onTabs: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        settings: const RouteSettings(name: '/settings/tabs'),
-                        builder: (_) => const TabsSettingsPage(),
+                        settings: RouteSettings(name: '/settings/tabs'),
+                        builder: (_) => TabsSettingsPage(),
                       ),
                     ),
                     onHideFolders: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        settings: const RouteSettings(name: '/settings/folders'),
-                        builder: (_) => const FoldersSettingsPage(),
+                        settings: RouteSettings(name: '/settings/folders'),
+                        builder: (_) => FoldersSettingsPage(),
                       ),
                     ),
                   ),
@@ -246,17 +243,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   tabAlignment: TabAlignment.start,
                   dividerColor: Colors.transparent,
                   indicatorSize: TabBarIndicatorSize.label,
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 16),
-                  labelStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-                  unselectedLabelStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  labelPadding: EdgeInsets.symmetric(horizontal: 16),
+                  labelStyle: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                  unselectedLabelStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   unselectedLabelColor: scheme.onSurfaceVariant,
                   tabs: [for (final t in tabs) Tab(text: t.title, height: 48)],
                 ),
               ),
-              bottomNavigationBar: const MiniPlayer(),
+              bottomNavigationBar: MiniPlayer(),
               body: Column(
                 children: [
-                  const _Notices(),
+                  _Notices(),
                   Expanded(
                     child: Material(
                       color: scheme.surfaceContainerLowest,
@@ -270,7 +267,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                 ],
               ),
             ),
@@ -301,13 +298,13 @@ class _NoticesState extends State<_Notices> {
         ValueListenableBuilder<String?>(
           valueListenable: audioError,
           builder: (context, err, _) => err == null
-              ? const SizedBox.shrink()
+              ? SizedBox.shrink()
               : MaterialBanner(
                   content: SelectableText(err),
                   actions: [
                     TextButton(
                       onPressed: () => ensureAudio().catchError((Object _) {}),
-                      child: const Text('إعادة المحاولة'),
+                      child: Text(tr('إعادة المحاولة')),
                     ),
                   ],
                 ),
@@ -315,13 +312,12 @@ class _NoticesState extends State<_Notices> {
         if ((prev != null || Breadcrumb.previousCrash != null) && !_hidePrevious)
           MaterialBanner(
             content: SelectableText(
-              'المرة اللي فاتت التطبيق اتقفل بعد الخطوة: $prev'
-              '${Breadcrumb.previousCrash == null ? '' : '\n\n${Breadcrumb.previousCrash}'}',
+              tr('المرة اللي فاتت التطبيق اتقفل بعد الخطوة: $prev${Breadcrumb.previousCrash == null ? ')' : '\n\n${Breadcrumb.previousCrash}'}',
             ),
             actions: [
               TextButton(
                 onPressed: () => setState(() => _hidePrevious = true),
-                child: const Text('إخفاء'),
+                child: Text(tr('إخفاء')),
               ),
             ],
           ),
@@ -350,7 +346,7 @@ class _TabMenu extends StatelessWidget {
   PopupMenuEntry<String> _heading(String t) => PopupMenuItem<String>(
         enabled: false,
         height: 32,
-        child: Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        child: Text(t, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
       );
 
   PopupMenuEntry<String> _sortItem(String prefix, String key, String label, String current) =>
@@ -358,8 +354,8 @@ class _TabMenu extends StatelessWidget {
         value: '$prefix:$key',
         child: Row(
           children: [
-            Expanded(child: Text(label)),
-            if (key == current) const Icon(Icons.check_rounded, size: 20),
+            Expanded(child: Text(tr(label))),
+            if (key == current) Icon(Icons.check_rounded, size: 20),
           ],
         ),
       );
@@ -381,8 +377,8 @@ class _TabMenu extends StatelessWidget {
         final isSongs = key == 'songs';
         final isGroup = key == 'albums' || key == 'artists' || key == 'folders';
         return PopupMenuButton<String>(
-          tooltip: 'المزيد',
-          icon: const Icon(Icons.more_vert_rounded),
+          tooltip: tr('المزيد'),
+          icon: Icon(Icons.more_vert_rounded),
           onSelected: (v) {
             if (v.startsWith('song:')) {
               AppSettings.setSongSort(v.substring(5));
@@ -405,26 +401,26 @@ class _TabMenu extends StatelessWidget {
           },
           itemBuilder: (_) => [
             if (isSongs) ...[
-              _heading('ترتيب حسب'),
+              _heading(tr('ترتيب حسب')),
               for (final e in songSortOptions.entries)
                 _sortItem('song', e.key, e.value, AppSettings.songSort.value),
-              const PopupMenuDivider(),
-              const PopupMenuItem(value: 'shuffle', child: Text('تشغيل عشوائي')),
-              const PopupMenuDivider(),
+              PopupMenuDivider(),
+              PopupMenuItem(value: 'shuffle', child: Text('تشغيل عشوائي')),
+              PopupMenuDivider(),
             ],
             if (isGroup) ...[
-              _heading('ترتيب حسب'),
+              _heading(tr('ترتيب حسب')),
               for (final e in groupSortOptions.entries)
                 _sortItem('group', e.key, e.value, AppSettings.groupSort.value),
-              const PopupMenuDivider(),
+              PopupMenuDivider(),
             ],
             if (key == 'folders') ...[
-              const PopupMenuItem(value: 'hide', child: Text('إخفاء المجلدات')),
-              const PopupMenuDivider(),
+              PopupMenuItem(value: 'hide', child: Text('إخفاء المجلدات')),
+              PopupMenuDivider(),
             ],
-            const PopupMenuItem(value: 'refresh', child: Text('تحديث المكتبة')),
-            const PopupMenuItem(value: 'tabs', child: Text('ترتيب الأقسام')),
-            const PopupMenuItem(value: 'settings', child: Text('الإعدادات')),
+            PopupMenuItem(value: 'refresh', child: Text('تحديث المكتبة')),
+            PopupMenuItem(value: 'tabs', child: Text('ترتيب الأقسام')),
+            PopupMenuItem(value: 'settings', child: Text('الإعدادات')),
           ],
         );
       },

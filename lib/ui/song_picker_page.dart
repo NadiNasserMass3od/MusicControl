@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../core/i18n.dart';
 
 import 'package:flutter/material.dart';
 
@@ -29,7 +30,7 @@ class _SongPickerPageState extends State<SongPickerPage> {
 
   void _changed(String text) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 250), () async {
+    _debounce = Timer(Duration(milliseconds: 250), () async {
       final fts = buildFtsQuery(text);
       final ids = fts == null ? <int>[] : await db.searchSongIds(fts);
       final songs = await db.songsByIds(ids.take(60).toList());
@@ -40,17 +41,17 @@ class _SongPickerPageState extends State<SongPickerPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('اختار الأغنية')),
+      appBar: AppBar(title: Text(tr('اختار الأغنية'))),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.all(16),
             child: TextField(
               controller: _controller,
               autofocus: true,
               onChanged: _changed,
-              decoration: const InputDecoration(
-                hintText: 'ابحث عن الأغنية',
+              decoration: InputDecoration(
+                hintText: tr('ابحث عن الأغنية'),
                 prefixIcon: Icon(Icons.search_rounded),
               ),
             ),
@@ -61,7 +62,7 @@ class _SongPickerPageState extends State<SongPickerPage> {
               itemBuilder: (context, i) => ListTile(
                 title: Text(_songs[i].title, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(
-                  _songs[i].artist.isEmpty ? 'فنان غير معروف' : _songs[i].artist,
+                  _songs[i].artist.isEmpty ? tr('فنان غير معروف') : _songs[i].artist,
                   maxLines: 1,
                 ),
                 onTap: () => Navigator.of(context).pop(_songs[i]),

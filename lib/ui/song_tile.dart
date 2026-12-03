@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../core/i18n.dart';
 
 import 'package:flutter/material.dart';
 import 'package:on_audio_query_pluse/on_audio_query.dart';
@@ -27,12 +28,12 @@ void showMessage(BuildContext context, String text) {
 /// Runs [action] once the audio service is up. Shows a message on failure.
 Future<void> withAudio(BuildContext context, Future<void> Function() action) async {
   try {
-    await ensureAudio().timeout(const Duration(seconds: 15));
+    await ensureAudio().timeout(Duration(seconds: 15));
     await action();
   } on TimeoutException {
-    showMessage(context, 'خدمة الصوت لسه مابدأتش، جرب تاني بعد ثواني');
+    showMessage(context, tr('خدمة الصوت لسه مابدأتش، جرب تاني بعد ثواني'));
   } catch (e) {
-    showMessage(context, 'تعذر التنفيذ: $e');
+    showMessage(context, tr('تعذر التنفيذ: $e'));
   }
 }
 
@@ -85,7 +86,7 @@ class SongTile extends StatelessWidget {
         ),
       ),
       child: ListTile(
-      contentPadding: const EdgeInsetsDirectional.only(start: Gap.page, end: 4),
+      contentPadding: EdgeInsetsDirectional.only(start: Gap.page, end: 4),
       onTap: onTap,
       leading: ValueListenableBuilder<bool>(
         valueListenable: AppSettings.showArtwork,
@@ -109,10 +110,10 @@ class SongTile extends StatelessWidget {
         song.title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
       subtitle: Text(
-        subtitleText ?? (song.artist.isEmpty ? 'فنان غير معروف' : song.artist),
+        subtitleText ?? (song.artist.isEmpty ? tr('فنان غير معروف') : song.artist),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -124,18 +125,18 @@ class SongTile extends StatelessWidget {
           PopupMenuButton<String>(
             onSelected: (v) => _onMenu(context, v),
             itemBuilder: (_) => [
-              const PopupMenuItem(value: 'next', child: Text('تشغيل بعد الأغنية الحالية')),
-              const PopupMenuItem(value: 'queue', child: Text('إضافة لقائمة الانتظار')),
-              const PopupMenuItem(value: 'playlist', child: Text('إضافة لقائمة تشغيل')),
-              const PopupMenuItem(value: 'lyrics', child: Text('الكلمات')),
+              PopupMenuItem(value: 'next', child: Text('تشغيل بعد الأغنية الحالية')),
+              PopupMenuItem(value: 'queue', child: Text('إضافة لقائمة الانتظار')),
+              PopupMenuItem(value: 'playlist', child: Text('إضافة لقائمة تشغيل')),
+              PopupMenuItem(value: 'lyrics', child: Text('الكلمات')),
               PopupMenuItem(
                 value: 'fav',
                 child: Text(AppSettings.favorites.value.contains(song.id)
-                    ? 'إزالة من المفضلة'
-                    : 'إضافة للمفضلة'),
+                    ? tr('إزالة من المفضلة')
+                    : tr('إضافة للمفضلة')),
               ),
               if (onRemove != null)
-                const PopupMenuItem(value: 'remove', child: Text('إزالة من القائمة')),
+                PopupMenuItem(value: 'remove', child: Text('إزالة من القائمة')),
             ],
           ),
         ],
@@ -148,10 +149,10 @@ class SongTile extends StatelessWidget {
     switch (v) {
       case 'next':
         await withAudio(context, () => audioHandler.playNext(song));
-        showMessage(context, 'هتشتغل بعد الأغنية الحالية');
+        showMessage(context, tr('هتشتغل بعد الأغنية الحالية'));
       case 'queue':
         await withAudio(context, () => audioHandler.addToQueue(song));
-        showMessage(context, 'اتضافت لقائمة الانتظار');
+        showMessage(context, tr('اتضافت لقائمة الانتظار'));
       case 'playlist':
         await showAddToPlaylistSheet(context, [song.id]);
       case 'lyrics':

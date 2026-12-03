@@ -1,4 +1,5 @@
 import 'package:audio_service/audio_service.dart';
+import '../core/i18n.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 
@@ -61,7 +62,7 @@ class _LyricsPageState extends State<LyricsPage> {
         return;
       }
     } catch (e) {
-      _message = 'تعذر قراءة الكلمات: $e';
+      _message = tr('تعذر قراءة الكلمات: $e');
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -70,7 +71,7 @@ class _LyricsPageState extends State<LyricsPage> {
     if (!mounted) return;
     setState(() {
       _plain = plain;
-      _lines = synced == null ? const [] : parseLrc(synced);
+      _lines = synced == null ? [] : parseLrc(synced);
       _source = source;
       _loading = false;
     });
@@ -104,11 +105,11 @@ class _LyricsPageState extends State<LyricsPage> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text('استبدال الكلمات؟'),
-          content: const Text('الكلمات الحالية هتتبدل بالنسخة اللي هتتجاب من الإنترنت.'),
+          title: Text(tr('استبدال الكلمات؟')),
+          content: Text(tr('الكلمات الحالية هتتبدل بالنسخة اللي هتتجاب من الإنترنت.')),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('لا')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('استبدل')),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لا'))),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('استبدل'))),
           ],
         ),
       );
@@ -132,22 +133,22 @@ class _LyricsPageState extends State<LyricsPage> {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: Row(
             children: [
               Expanded(
                 child: FilledButton.icon(
                   onPressed: _fetching ? null : _fetch,
-                  icon: const Icon(Icons.cloud_download_rounded),
-                  label: Text(_fetching ? 'بجيب...' : 'جلب من الإنترنت'),
+                  icon: Icon(Icons.cloud_download_rounded),
+                  label: Text(_fetching ? tr('بجيب...') : tr('جلب من الإنترنت')),
                 ),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(
                 child: FilledButton.tonalIcon(
                   onPressed: _edit,
-                  icon: const Icon(Icons.edit_rounded),
-                  label: Text(hasText ? 'تعديل' : 'كتابة بنفسي'),
+                  icon: Icon(Icons.edit_rounded),
+                  label: Text(hasText ? tr('تعديل') : tr('كتابة بنفسي')),
                 ),
               ),
             ],
@@ -155,7 +156,7 @@ class _LyricsPageState extends State<LyricsPage> {
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : hasText
               ? _content()
               : _empty(),
@@ -165,19 +166,18 @@ class _LyricsPageState extends State<LyricsPage> {
   Widget _empty() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.lyrics_rounded, size: 64),
-            const SizedBox(height: 12),
-            const Text(
-              'مفيش كلمات محفوظة للأغنية دي. اضغط "جلب من الإنترنت" تحت، '
-              'أو اكتبها بنفسك. هتتحفظ على موبايلك وتشتغل من غير نت.',
+            Icon(Icons.lyrics_rounded, size: 64),
+            SizedBox(height: 12),
+            Text(
+              tr('مفيش كلمات محفوظة للأغنية دي. اضغط "جلب من الإنترنت" تحت، أو اكتبها بنفسك. هتتحفظ على موبايلك وتشتغل من غير نت.'),
               textAlign: TextAlign.center,
             ),
             if (_message != null) ...[
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               Text(_message!, textAlign: TextAlign.center),
             ],
           ],
@@ -189,8 +189,8 @@ class _LyricsPageState extends State<LyricsPage> {
   Widget _content() {
     return Column(
       children: [
-        if (_message != null) Padding(padding: const EdgeInsets.all(8), child: Text(_message!)),
-        if (_fetching) const LinearProgressIndicator(),
+        if (_message != null) Padding(padding: EdgeInsets.all(8), child: Text(_message!)),
+        if (_fetching) LinearProgressIndicator(),
         Expanded(child: _lines.isNotEmpty ? _synced() : _plainView()),
       ],
     );
@@ -198,11 +198,11 @@ class _LyricsPageState extends State<LyricsPage> {
 
   Widget _plainView() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(20),
       child: SelectableText(
         _plain,
         textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 18, height: 1.9),
+        style: TextStyle(fontSize: 18, height: 1.9),
       ),
     );
   }
@@ -211,11 +211,11 @@ class _LyricsPageState extends State<LyricsPage> {
   /// line is highlighted and scrolled into view; tapping a line seeks to it.
   Widget _synced() {
     return StreamBuilder<MediaItem?>(
-      stream: audioReady.value ? audioHandler.mediaItem : const Stream.empty(),
+      stream: audioReady.value ? audioHandler.mediaItem : Stream.empty(),
       builder: (context, itemSnap) {
         final playingThis = itemSnap.data?.id == widget.song.id.toString();
         return StreamBuilder<Duration>(
-          stream: playingThis ? AudioService.position : const Stream.empty(),
+          stream: playingThis ? AudioService.position : Stream.empty(),
           builder: (context, posSnap) {
             var current = -1;
             if (playingThis && posSnap.hasData) {
@@ -236,7 +236,7 @@ class _LyricsPageState extends State<LyricsPage> {
                       _lineHeight / 2;
                   _scroll.animateTo(
                     target.clamp(0.0, _scroll.position.maxScrollExtent),
-                    duration: const Duration(milliseconds: 300),
+                    duration: Duration(milliseconds: 300),
                     curve: Curves.easeOut,
                   );
                 });

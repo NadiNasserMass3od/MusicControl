@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import '../core/i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -67,7 +68,7 @@ class _LyricsEditPageState extends State<LyricsEditPage> {
           songId: Value(widget.song.id),
           plain: Value(plain),
           synced: Value(synced ? text : null),
-          source: const Value('manual'),
+          source: Value('manual'),
           fetchedAtMs: Value(DateTime.now().millisecondsSinceEpoch),
           textN: Value(normalizeArabic('$title $artist $plain')),
           title: Value(title),
@@ -80,7 +81,7 @@ class _LyricsEditPageState extends State<LyricsEditPage> {
       if (mounted) {
         setState(() => _saving = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر الحفظ: $e')),
+          SnackBar(content: Text(tr('تعذر الحفظ: $e'))),
         );
       }
     }
@@ -89,34 +90,34 @@ class _LyricsEditPageState extends State<LyricsEditPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('كتابة الكلمات')),
+      appBar: AppBar(title: Text(tr('كتابة الكلمات'))),
       body: !_ready
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : Form(
               key: _form,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
                   TextFormField(
                     controller: _title,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'اسم الأغنية (مطلوب)',
+                    decoration: InputDecoration(
+                      labelText: tr('اسم الأغنية (مطلوب)'),
                       prefixIcon: Icon(Icons.music_note_rounded),
                     ),
                     validator: (v) =>
-                        (v ?? '').trim().isEmpty ? 'اكتب اسم الأغنية' : null,
+                        (v ?? '').trim().isEmpty ? tr('اكتب اسم الأغنية') : null,
                   ),
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   TextFormField(
                     controller: _artist,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'الفنان (اختياري)',
+                    decoration: InputDecoration(
+                      labelText: tr('الفنان (اختياري)'),
                       prefixIcon: Icon(Icons.person_rounded),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   TextFormField(
                     controller: _year,
                     keyboardType: TextInputType.number,
@@ -124,34 +125,34 @@ class _LyricsEditPageState extends State<LyricsEditPage> {
                       FilteringTextInputFormatter.digitsOnly,
                       LengthLimitingTextInputFormatter(4),
                     ],
-                    decoration: const InputDecoration(
-                      labelText: 'سنة الإصدار (اختياري)',
+                    decoration: InputDecoration(
+                      labelText: tr('سنة الإصدار (اختياري)'),
                       prefixIcon: Icon(Icons.calendar_month_rounded),
                     ),
                     validator: (v) {
                       final t = (v ?? '').trim();
                       if (t.isEmpty) return null;
-                      return t.length == 4 ? null : 'السنة 4 أرقام';
+                      return t.length == 4 ? null : tr('السنة 4 أرقام');
                     },
                   ),
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   TextFormField(
                     controller: _body,
                     minLines: 10,
                     maxLines: null,
                     keyboardType: TextInputType.multiline,
-                    decoration: const InputDecoration(
-                      labelText: 'الكلمات',
+                    decoration: InputDecoration(
+                      labelText: tr('الكلمات'),
                       alignLabelWithHint: true,
                     ),
                     validator: (v) =>
-                        (v ?? '').trim().isEmpty ? 'اكتب الكلمات' : null,
+                        (v ?? '').trim().isEmpty ? tr('اكتب الكلمات') : null,
                   ),
-                  const SizedBox(height: 20),
+                  SizedBox(height: 20),
                   FilledButton.icon(
                     onPressed: _saving ? null : _save,
-                    icon: const Icon(Icons.check_rounded),
-                    label: const Text('حفظ'),
+                    icon: Icon(Icons.check_rounded),
+                    label: Text(tr('حفظ')),
                   ),
                 ],
               ),

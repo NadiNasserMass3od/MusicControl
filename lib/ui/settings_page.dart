@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import '../core/i18n.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../core/settings.dart';
 import '../main.dart';
+import 'home_page.dart';
 import 'widgets.dart';
 
 /// Settings in grouped rounded cards with grey headings between them.
@@ -23,14 +25,14 @@ class _SettingsPageState extends State<SettingsPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.timer_off_outlined),
-              title: const Text('إيقاف'),
+              leading: Icon(Icons.timer_off_outlined),
+              title: Text(tr('إيقاف')),
               onTap: () => Navigator.pop(c, 0),
             ),
-            for (final m in const [15, 30, 45, 60, 90])
+            for (final m in [15, 30, 45, 60, 90])
               ListTile(
-                leading: const Icon(Icons.bedtime_outlined),
-                title: Text('بعد $m دقيقة'),
+                leading: Icon(Icons.bedtime_outlined),
+                title: Text(tr('بعد $m دقيقة')),
                 onTap: () => Navigator.pop(c, m),
               ),
           ],
@@ -46,16 +48,16 @@ class _SettingsPageState extends State<SettingsPage> {
     final v = await showDialog<String>(
       context: context,
       builder: (c) => SimpleDialog(
-        title: const Text('الوضع الداكن'),
+        title: Text(tr('الوضع الداكن')),
         children: [
-          for (final e in const {
-            'light': 'فاتح',
-            'dark': 'داكن',
-            'system': 'زي الموبايل',
+          for (final e in {
+            'light': tr('فاتح'),
+            'dark': tr('داكن'),
+            'system': tr('زي الموبايل'),
           }.entries)
             ListTile(
               title: Text(e.value),
-              trailing: e.key == current ? const Icon(Icons.check_rounded) : null,
+              trailing: e.key == current ? Icon(Icons.check_rounded) : null,
               onTap: () => Navigator.pop(c, e.key),
             ),
         ],
@@ -64,10 +66,36 @@ class _SettingsPageState extends State<SettingsPage> {
     if (v != null) await AppSettings.setThemeMode(v);
   }
 
+  Future<void> _pickLanguage() async {
+    final current = AppSettings.language.value;
+    final v = await showDialog<String>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: Text(tr('اللغة')),
+        children: [
+          for (final e in {'ar': 'العربية', 'en': 'English'}.entries)
+            ListTile(
+              title: Text(e.value),
+              trailing: e.key == current ? Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.pop(c, e.key),
+            ),
+        ],
+      ),
+    );
+    if (v == null || v == current || !mounted) return;
+    await AppSettings.setLanguage(v);
+    if (!mounted) return;
+    // Rebuild every screen in the new language.
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => HomePage()),
+      (r) => false,
+    );
+  }
+
   static String _themeName(String v) => switch (v) {
-        'dark' => 'داكن',
-        'system' => 'زي الموبايل',
-        _ => 'فاتح',
+        'dark' => tr('داكن'),
+        'system' => tr('زي الموبايل'),
+        _ => tr('فاتح'),
       };
 
   @override
@@ -75,11 +103,11 @@ class _SettingsPageState extends State<SettingsPage> {
     final scheme = Theme.of(context).colorScheme;
     final accent = TextStyle(fontSize: 14, color: scheme.primary);
     return Scaffold(
-      appBar: AppBar(title: const Text('الإعدادات')),
+      appBar: AppBar(title: Text(tr('الإعدادات'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
-          const SectionHeading('التشغيل'),
+          SectionHeading('التشغيل'),
           SettingsCard(
             children: [
               ValueListenableBuilder<DateTime?>(
@@ -87,21 +115,21 @@ class _SettingsPageState extends State<SettingsPage> {
                     ? audioHandler.sleepUntil
                     : ValueNotifier<DateTime?>(null),
                 builder: (context, until, _) => ListTile(
-                  title: const Text('مؤقت النوم'),
+                  title: Text(tr('مؤقت النوم')),
                   subtitle: Text(
                     until == null
-                        ? 'إيقاف'
-                        : 'يقف الساعة ${until.hour.toString().padLeft(2, '0')}:${until.minute.toString().padLeft(2, '0')}',
+                        ? tr('إيقاف')
+                        : tr('يقف الساعة ${until.hour.toString().padLeft(2, "0")}:${until.minute.toString().padLeft(2, "0")}'),
                     style: accent,
                   ),
                   onTap: _sleep,
                 ),
               ),
-              const _SpeedTile(),
-              const _SkipSilenceTile(),
+              _SpeedTile(),
+              _SkipSilenceTile(),
             ],
           ),
-          const SectionHeading('الأقسام والبحث'),
+          SectionHeading('الأقسام والبحث'),
           SettingsCard(
             children: [
               ValueListenableBuilder<List<String>>(
@@ -109,15 +137,15 @@ class _SettingsPageState extends State<SettingsPage> {
                 builder: (context, _, __) => ValueListenableBuilder<Set<String>>(
                   valueListenable: AppSettings.hiddenTabs,
                   builder: (context, _, __) => ListTile(
-                    title: const Text('ترتيب الأقسام'),
+                    title: Text(tr('ترتيب الأقسام')),
                     subtitle: Text(
-                      AppSettings.visibleTabs.map((t) => t.title).join('، '),
+                      AppSettings.visibleTabs.map((t) => t.title).join(tr('، ')),
                       style: accent,
                     ),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        settings: const RouteSettings(name: '/settings/tabs'),
-                        builder: (_) => const TabsSettingsPage(),
+                        settings: RouteSettings(name: '/settings/tabs'),
+                        builder: (_) => TabsSettingsPage(),
                       ),
                     ),
                   ),
@@ -126,29 +154,37 @@ class _SettingsPageState extends State<SettingsPage> {
               ValueListenableBuilder<bool>(
                 valueListenable: AppSettings.searchLyrics,
                 builder: (context, v, _) => SwitchListTile(
-                  title: const Text('البحث في كلمات الأغاني'),
-                  subtitle: const Text('يدور في الاسم والفنان والكلمات المحفوظة'),
+                  title: Text(tr('البحث في كلمات الأغاني')),
+                  subtitle: Text(tr('يدور في الاسم والفنان والكلمات المحفوظة')),
                   value: v,
                   onChanged: AppSettings.setSearchLyrics,
                 ),
               ),
             ],
           ),
-          const SectionHeading('عام'),
+          SectionHeading('عام'),
           SettingsCard(
             children: [
               ValueListenableBuilder<String>(
                 valueListenable: AppSettings.themeMode,
                 builder: (context, v, _) => ListTile(
-                  title: const Text('الوضع الداكن'),
+                  title: Text(tr('الوضع الداكن')),
                   subtitle: Text(_themeName(v), style: accent),
                   onTap: () => _pickTheme(v),
+                ),
+              ),
+              ValueListenableBuilder<String>(
+                valueListenable: AppSettings.language,
+                builder: (context, v, _) => ListTile(
+                  title: Text(tr('اللغة')),
+                  subtitle: Text(v == 'en' ? 'English' : 'العربية', style: accent),
+                  onTap: _pickLanguage,
                 ),
               ),
               ValueListenableBuilder<bool>(
                 valueListenable: AppSettings.showArtwork,
                 builder: (context, v, _) => SwitchListTile(
-                  title: const Text('صور الأغاني والألبومات'),
+                  title: Text(tr('صور الأغاني والألبومات')),
                   value: v,
                   onChanged: AppSettings.setShowArtwork,
                 ),
@@ -156,32 +192,32 @@ class _SettingsPageState extends State<SettingsPage> {
               ValueListenableBuilder<bool>(
                 valueListenable: AppSettings.showMiniPlayer,
                 builder: (context, v, _) => SwitchListTile(
-                  title: const Text('المشغل المصغر تحت'),
+                  title: Text(tr('المشغل المصغر تحت')),
                   value: v,
                   onChanged: AppSettings.setShowMiniPlayer,
                 ),
               ),
             ],
           ),
-          const SectionHeading('الخصوصية'),
+          SectionHeading('الخصوصية'),
           SettingsCard(
             children: [
               ListTile(
-                title: const Text('الأذونات'),
+                title: Text(tr('الأذونات')),
                 onTap: () => openAppSettings(),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           SettingsCard(
             children: [
               ListTile(
-                title: const Text('عن التطبيق'),
+                title: Text(tr('عن التطبيق')),
                 onTap: () => showAboutDialog(
                   context: context,
-                  applicationName: 'مشغل الموسيقى',
-                  children: const [
-                    Text('بيشغل الأغاني اللي على موبايلك من غير نت. الكلمات بتتجاب لما تطلبها وبتتحفظ عندك.'),
+                  applicationName: tr('مشغل الموسيقى'),
+                  children: [
+                    Text(tr('بيشغل الأغاني اللي على موبايلك من غير نت. الكلمات بتتجاب لما تطلبها وبتتحفظ عندك.')),
                   ],
                 ),
               ),
@@ -235,11 +271,11 @@ class _SpeedTileState extends State<_SpeedTile> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+      padding: EdgeInsets.fromLTRB(20, 14, 20, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('سرعة التشغيل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          Text('سرعة التشغيل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           Center(
             child: Text(
               '${_v.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '')}x',
@@ -278,7 +314,7 @@ class _SkipSilenceTileState extends State<_SkipSilenceTile> {
   @override
   Widget build(BuildContext context) {
     return SwitchListTile(
-      title: const Text('تخطي الصمت بين الأغاني'),
+      title: Text(tr('تخطي الصمت بين الأغاني')),
       value: _on,
       onChanged: (v) {
         setState(() => _on = v);
@@ -295,13 +331,13 @@ class TabsSettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('ترتيب الأقسام')),
+      appBar: AppBar(title: Text(tr('ترتيب الأقسام'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(12, 8, 12, 12),
-            child: Text('اسحب المقبض لتغيير الترتيب. الأقسام بتظهر فوق بنفس الترتيب.'),
+            child: Text(tr('اسحب المقبض لتغيير الترتيب. الأقسام بتظهر فوق بنفس الترتيب.')),
           ),
           ValueListenableBuilder<List<String>>(
             valueListenable: AppSettings.tabOrder,
@@ -313,7 +349,7 @@ class TabsSettingsPage extends StatelessWidget {
                   children: [
                     ReorderableListView(
                       shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
+                      physics: NeverScrollableScrollPhysics(),
                       buildDefaultDragHandles: false,
                       onReorder: AppSettings.moveTab,
                       children: [
@@ -322,7 +358,7 @@ class TabsSettingsPage extends StatelessWidget {
                             key: ValueKey(tabs[i].key),
                             secondary: ReorderableDragStartListener(
                               index: i,
-                              child: const Icon(Icons.drag_handle_rounded),
+                              child: Icon(Icons.drag_handle_rounded),
                             ),
                             title: Text(tabs[i].title),
                             value: !hidden.contains(tabs[i].key),
