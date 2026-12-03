@@ -312,7 +312,8 @@ class _NoticesState extends State<_Notices> {
         if ((prev != null || Breadcrumb.previousCrash != null) && !_hidePrevious)
           MaterialBanner(
             content: SelectableText(
-              tr('المرة اللي فاتت التطبيق اتقفل بعد الخطوة: $prev${Breadcrumb.previousCrash == null ? ')' : '\n\n${Breadcrumb.previousCrash}'}',
+              tr('المرة اللي فاتت التطبيق اتقفل بعد الخطوة: ') +
+                  '$prev${Breadcrumb.previousCrash == null ? '' : '\n\n${Breadcrumb.previousCrash}'}',
             ),
             actions: [
               TextButton(
