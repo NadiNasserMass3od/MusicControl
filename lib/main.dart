@@ -38,7 +38,7 @@ Future<void> _initAudio() async {
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.nadi.music_control.audio',
       androidNotificationChannelName: 'تشغيل الموسيقى',
-      androidNotificationIcon: 'drawable/ic_notification',
+      androidNotificationIcon: 'drawable/ic_stat_music',
       androidNotificationOngoing: false,
       androidStopForegroundOnPause: false,
     ),
