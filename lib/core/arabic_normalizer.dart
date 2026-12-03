@@ -10,7 +10,7 @@
 /// - Persian ک / ی become ك / ي
 /// - Arabic-Indic and Persian digits become ASCII digits
 /// - punctuation becomes a space, repeated spaces collapse, text is lowercased
-/// - then the long vowels ا و ي are stripped from every word, leaving a
+/// - then a final ه is dropped (if letters remain) and the long vowels ا و ي are stripped from every word, leaving a
 ///   consonant skeleton (هو becomes ه). A word made only of those letters keeps
 ///   its letters, so it never turns into an empty token.
 ///
@@ -74,7 +74,12 @@ String unifyArabic(String input) {
 String normalizeArabic(String input) {
   final words = unifyArabic(input).split(' ').where((w) => w.isNotEmpty);
   return words.map((w) {
-    final skeleton = w.replaceAll(_longVowels, '');
+    var skeleton = w.replaceAll(_longVowels, '');
+    // A final ه is dropped too, so ماله and مالو (both مال) match. Only when
+    // something else is left, so a lone ه (from هو) stays.
+    if (skeleton.length > 1 && skeleton.endsWith('ه')) {
+      skeleton = skeleton.substring(0, skeleton.length - 1);
+    }
     return skeleton.isEmpty ? w : skeleton;
   }).join(' ');
 }

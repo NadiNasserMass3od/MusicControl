@@ -130,4 +130,15 @@ class AppDatabase extends _$AppDatabase {
     ).get();
     return rows.map((r) => r.read<int>('id')).toList();
   }
+
+  /// Removes songs that are no longer on the phone, with their search rows.
+  Future<void> deleteSongsNotIn(Set<int> keepIds) async {
+    final existing = await (selectOnly(songs)..addColumns([songs.id])).get();
+    for (final row in existing) {
+      final id = row.read(songs.id)!;
+      if (keepIds.contains(id)) continue;
+      await (delete(songs)..where((t) => t.id.equals(id))).go();
+      await customStatement('DELETE FROM songs_fts WHERE rowid = ?', [id]);
+    }
+  }
 }
