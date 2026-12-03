@@ -1,5 +1,5 @@
 import 'package:drift/drift.dart' show Value;
-import 'package:on_audio_query_pluse/on_audio_query_pluse.dart';
+import 'package:on_audio_query_pluse/on_audio_query.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../core/arabic_normalizer.dart';
