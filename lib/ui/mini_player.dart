@@ -79,7 +79,9 @@ class MiniPlayer extends StatelessWidget {
               ),
               child: SizedBox(
                 height: 64,
-                child: Row(
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Row(
                   children: [
                     SizedBox(width: 10),
                     _cover(item, scheme),
@@ -151,6 +153,7 @@ class MiniPlayer extends StatelessWidget {
                     ),
                     SizedBox(width: 6),
                   ],
+                ),
                 ),
               ),
             ),

@@ -19,26 +19,23 @@ class SortRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final grey = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: scheme.onSurfaceVariant,
+    );
     return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(Gap.page, 8, Gap.page, 4),
-      child: SizedBox(
-        height: 40,
-        child: Row(
-          children: [
-            Icon(Icons.sort_rounded, size: 22, color: scheme.onSurfaceVariant),
-            SizedBox(width: 10),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            Spacer(),
-            Text(countText, style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ),
+      padding: const EdgeInsetsDirectional.fromSTEB(Gap.page, 10, Gap.page, 2),
+      child: Row(
+        children: [
+          Icon(Icons.sort_rounded, size: 18, color: scheme.onSurfaceVariant),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: grey),
+          ),
+          const SizedBox(width: 12),
+          Text(countText, maxLines: 1, softWrap: false, style: grey),
+        ],
       ),
     );
   }
@@ -220,7 +217,7 @@ class SectionHeading extends StatelessWidget {
   }
 }
 
-typedef OpenDrill = void Function(String title, Widget body, {VoidCallback? onPlayAll});
+typedef OpenDrill = void Function(String title, Widget body, {VoidCallback? onPlayAll, int? count});
 
 /// Lets a tab open an album, artist, folder or playlist inside its own page.
 /// The tab strip and mini player stay; the system back button (or the arrow)
@@ -238,9 +235,11 @@ class _DrillHostState extends State<DrillHost> {
   String? _title;
   Widget? _body;
   VoidCallback? _play;
+  int? _count;
 
-  void _open(String title, Widget body, {VoidCallback? onPlayAll}) {
+  void _open(String title, Widget body, {VoidCallback? onPlayAll, int? count}) {
     setState(() {
+      _count = count;
       _title = title;
       _body = body;
       _play = onPlayAll;
@@ -251,6 +250,7 @@ class _DrillHostState extends State<DrillHost> {
         _title = null;
         _body = null;
         _play = null;
+        _count = null;
       });
 
   @override
@@ -265,29 +265,36 @@ class _DrillHostState extends State<DrillHost> {
           ? Column(
               children: [
                 Padding(
-                  padding: EdgeInsetsDirectional.fromSTEB(8, 8, 8, 0),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: tr('رجوع'),
-                        icon: BackButtonIcon(),
-                        onPressed: _close,
-                      ),
-                      Expanded(
-                        child: Text(
-                          _title ?? '',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                      if (_play != null)
+                  padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 8, 0),
+                  child: SizedBox(
+                    height: 44,
+                    child: Row(
+                      children: [
                         IconButton(
-                          tooltip: tr('تشغيل الكل'),
-                          icon: Icon(Icons.play_arrow_rounded, size: 30),
-                          onPressed: _play,
+                          tooltip: tr('رجوع'),
+                          visualDensity: VisualDensity.compact,
+                          icon: const BackButtonIcon(),
+                          onPressed: _close,
                         ),
-                    ],
+                        Expanded(
+                          child: Text(
+                            _count == null
+                                ? (_title ?? '')
+                                : '${_title ?? ''}  \u2022  ${tr('$_count أغنية')}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        if (_play != null)
+                          IconButton(
+                            tooltip: tr('تشغيل الكل'),
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.play_arrow_rounded, size: 28),
+                            onPressed: _play,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
                 Expanded(child: _body!),
