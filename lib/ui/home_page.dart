@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/breadcrumb.dart';
 import '../core/settings.dart';
 import '../data/library_scanner.dart';
+import '../data/lyrics_indexer.dart';
 import '../main.dart';
 import 'mini_player.dart';
 import 'library_tabs.dart';
@@ -37,6 +38,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'albums' => const AlbumsTab(),
         'artists' => const ArtistsTab(),
         'playlists' => const PlaylistsTab(),
+        'folders' => const FoldersTab(),
         'lyrics' => const LyricsTab(),
         'mostPlayed' => const MostPlayedTab(),
         'recent' => const RecentTab(),
@@ -56,7 +58,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   void _openSettings() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/settings'),
+        builder: (_) => const SettingsPage(),
+      ),
     );
   }
 
@@ -127,6 +132,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     setState(() => _scanning = true);
     try {
       await _scanner.scan();
+      unawaited(LyricsIndexer.run());
     } on PermissionLostException {
       // Permission was taken away: go back to the permission screen.
       if (mounted) setState(() => _allowed = false);
@@ -203,7 +209,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             actions: [
               IconButton(
                 tooltip: 'بحث',
-                icon: const Icon(Icons.search_rounded),
+                icon: const Icon(Icons.search_outlined),
                 onPressed: _openSearch,
               ),
               if (_scanning)
@@ -218,12 +224,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               else
                 IconButton(
                   tooltip: 'تحديث المكتبة',
-                  icon: const Icon(Icons.refresh_rounded),
+                  icon: const Icon(Icons.refresh_outlined),
                   onPressed: _rescan,
                 ),
               IconButton(
                 tooltip: 'الإعدادات',
-                icon: const Icon(Icons.tune_rounded),
+                icon: const Icon(Icons.settings_outlined),
                 onPressed: _openSettings,
               ),
             ],
@@ -239,11 +245,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   for (final t in main)
                     NavigationDestination(
                       icon: Icon(_iconFor(t.key)),
+                      selectedIcon: Icon(_iconFor(t.key, filled: true)),
                       label: t.title,
                     ),
                   if (more.isNotEmpty)
                     const NavigationDestination(
-                      icon: Icon(Icons.grid_view_rounded),
+                      icon: Icon(Icons.grid_view_outlined),
+                      selectedIcon: Icon(Icons.grid_view_rounded),
                       label: 'المزيد',
                     ),
                 ],
@@ -254,16 +262,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             children: [
               const _Notices(),
               Expanded(
-                child: isMore
-                    ? _MoreList(
-                        tabs: more,
-                        builder: _tabBody,
-                      )
-                    : KeyedSubtree(
-                        key: ValueKey(main[index].key),
-                        child: _tabBody(main[index].key),
-                      ),
+                child: Material(
+                  color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(28),
+                  clipBehavior: Clip.antiAlias,
+                  child: isMore
+                      ? _MoreList(
+                          tabs: more,
+                          builder: _tabBody,
+                        )
+                      : KeyedSubtree(
+                          key: ValueKey(main[index].key),
+                          child: _tabBody(main[index].key),
+                        ),
+                ),
               ),
+              const SizedBox(height: 8),
             ],
           ),
         );
@@ -272,15 +286,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 }
 
-IconData _iconFor(String key) => switch (key) {
-      'songs' => Icons.music_note_rounded,
-      'albums' => Icons.album_rounded,
-      'artists' => Icons.person_rounded,
-      'playlists' => Icons.queue_music_rounded,
-      'lyrics' => Icons.lyrics_rounded,
-      'mostPlayed' => Icons.trending_up_rounded,
-      'recent' => Icons.schedule_rounded,
-      _ => Icons.search_rounded,
+IconData _iconFor(String key, {bool filled = false}) => switch (key) {
+      'songs' => filled ? Icons.music_note_rounded : Icons.music_note_outlined,
+      'albums' => filled ? Icons.album_rounded : Icons.album_outlined,
+      'artists' => filled ? Icons.person_rounded : Icons.person_outline_rounded,
+      'playlists' => filled ? Icons.queue_music_rounded : Icons.queue_music_outlined,
+      'folders' => filled ? Icons.folder_rounded : Icons.folder_outlined,
+      'lyrics' => filled ? Icons.lyrics_rounded : Icons.lyrics_outlined,
+      'mostPlayed' => filled ? Icons.trending_up_rounded : Icons.trending_up_outlined,
+      'recent' => filled ? Icons.schedule_rounded : Icons.schedule_outlined,
+      _ => filled ? Icons.search_rounded : Icons.search_outlined,
     };
 
 /// The sections that did not fit in the bottom bar.
@@ -299,12 +314,12 @@ class _MoreList extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Material(
-              color: Theme.of(context).colorScheme.surfaceContainer,
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(20),
               clipBehavior: Clip.antiAlias,
               child: ListTile(
                 minVerticalPadding: 16,
-                leading: Icon(_iconFor(t.key)),
+                leading: Icon(_iconFor(t.key, filled: true)),
                 title: Text(t.title),
                 trailing: const Icon(Icons.chevron_left_rounded),
                 onTap: () => Navigator.of(context).push(

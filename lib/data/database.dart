@@ -22,6 +22,10 @@ class Songs extends Table {
   TextColumn get albumN => text().withDefault(const Constant(''))();
   TextColumn get extraN => text().withDefault(const Constant(''))();
 
+  /// Folder the file is in, and whether the user hid that folder.
+  TextColumn get folder => text().withDefault(const Constant(''))();
+  BoolColumn get hidden => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -72,7 +76,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'music_control'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -93,6 +97,10 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(lyrics, lyrics.title);
             await m.addColumn(lyrics, lyrics.artistName);
             await m.addColumn(lyrics, lyrics.releaseYear);
+          }
+          if (from < 3) {
+            await m.addColumn(songs, songs.folder);
+            await m.addColumn(songs, songs.hidden);
           }
         },
       );
@@ -124,6 +132,20 @@ class AppDatabase extends _$AppDatabase {
       'INSERT INTO lyrics_fts(rowid, text_n) VALUES (?, ?)',
       [id, l.textN.value],
     );
+  }
+
+  /// Marks songs in [hiddenFolders] as hidden and all others as visible.
+  Future<void> applyHiddenFolders(Set<String> hiddenFolders) async {
+    await customStatement('UPDATE songs SET hidden = 0 WHERE hidden = 1');
+    for (final f in hiddenFolders) {
+      await customUpdate(
+        'UPDATE songs SET hidden = 1 WHERE folder = ?',
+        variables: [Variable<String>(f)],
+        updates: {songs},
+      );
+    }
+    // Make streams re-read.
+    await customUpdate('UPDATE songs SET hidden = hidden WHERE 0', updates: {songs});
   }
 
   /// Song ids matching an already-built FTS query (see buildFtsQuery).

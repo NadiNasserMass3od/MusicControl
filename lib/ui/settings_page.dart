@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/settings.dart';
+import 'folders_settings_page.dart';
 
 /// What the app shows. Every choice is saved right away.
 class SettingsPage extends StatelessWidget {
@@ -26,6 +27,24 @@ class SettingsPage extends StatelessWidget {
                   ),
               ],
             ),
+          ),
+          const SizedBox(height: 20),
+          const _Header('المكتبة'),
+          _Group(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.folder_outlined),
+                title: const Text('المجلدات الظاهرة'),
+                subtitle: const Text('اختار المجلدات اللي تظهر أغانيها في التطبيق'),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    settings: const RouteSettings(name: '/settings/folders'),
+                    builder: (_) => const FoldersSettingsPage(),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 20),
           const _Header('البحث'),

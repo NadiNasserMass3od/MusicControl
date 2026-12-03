@@ -8,6 +8,7 @@ import '../data/lyrics_service.dart';
 import '../data/queries.dart';
 import '../main.dart';
 import 'lyrics_edit_page.dart';
+import 'lyrics_fetch_page.dart';
 
 /// Lyrics of one song. Looks on the phone first (saved copy, .lrc next to the
 /// file, tag inside the file). Goes online only when the user taps the button.
@@ -113,24 +114,12 @@ class _LyricsPageState extends State<LyricsPage> {
       );
       if (ok != true) return;
     }
-    setState(() {
-      _fetching = true;
-      _message = null;
-    });
-    try {
-      final r = await _service.fetchOnline(widget.song);
-      if (r == null) {
-        if (mounted) setState(() => _message = 'مالقيتش كلمات للأغنية دي');
-      } else {
-        await _save(r);
-        _apply(r.plain, r.synced, r.source);
-      }
-    } on LyricsException catch (e) {
-      if (mounted) setState(() => _message = e.message);
-    } catch (e) {
-      if (mounted) setState(() => _message = 'حصل خطأ: $e');
-    } finally {
-      if (mounted) setState(() => _fetching = false);
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => LyricsFetchPage(song: widget.song)),
+    );
+    if (saved == true) {
+      setState(() => _loading = true);
+      await _load();
     }
   }
 

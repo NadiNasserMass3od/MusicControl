@@ -47,6 +47,7 @@ Future<void> _initAudio() async {
   audioError.value = null;
   audioReady.value = true;
   Breadcrumb.mark('audio-init-done');
+  unawaited(audioHandler.restoreLast());
 }
 
 bool _showingError = false;

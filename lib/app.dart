@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/messages.dart';
+import 'core/mini_route_watch.dart';
+import 'ui/mini_player.dart';
 import 'core/settings.dart';
 import 'ui/home_page.dart';
 
@@ -21,6 +23,33 @@ class MusicControlApp extends StatelessWidget {
       title: 'مشغل الموسيقى',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: messengerKey,
+      navigatorKey: navKey,
+      navigatorObservers: [MiniRouteWatch()],
+      builder: (context, child) => ValueListenableBuilder<bool>(
+        valueListenable: MiniRouteWatch.showGlobalMini,
+        builder: (context, show, _) {
+          final body = child ?? const SizedBox.shrink();
+          if (!show) return body;
+          final mq = MediaQuery.of(context);
+          return Column(
+            children: [
+              Expanded(
+                child: MediaQuery(
+                  data: mq.copyWith(
+                    padding: mq.padding.copyWith(bottom: 0),
+                    viewPadding: mq.viewPadding.copyWith(bottom: 0),
+                  ),
+                  child: body,
+                ),
+              ),
+              Material(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                child: const SafeArea(top: false, child: MiniPlayer()),
+              ),
+            ],
+          );
+        },
+      ),
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: const [
@@ -45,15 +74,19 @@ class MusicControlApp extends StatelessWidget {
     final base = ColorScheme.fromSeed(seedColor: seed, brightness: b);
     final scheme = dark
         ? base.copyWith(
-            surface: const Color(0xFF0E1412),
-            surfaceContainer: const Color(0xFF161E1B),
-            surfaceContainerHigh: const Color(0xFF1D2723),
+            surface: const Color(0xFF0B0F0E),
+            surfaceContainerLowest: const Color(0xFF161B19),
+            surfaceContainer: const Color(0xFF1B2220),
+            surfaceContainerHigh: const Color(0xFF262E2B),
           )
         : base.copyWith(
-            surface: const Color(0xFFFFFFFF),
-            surfaceContainer: const Color(0xFFF3F4F6),
+            surface: const Color(0xFFF2F3F5),
+            surfaceContainerLowest: const Color(0xFFFFFFFF),
+            surfaceContainer: const Color(0xFFFFFFFF),
             surfaceContainerHigh: const Color(0xFFE9ECF0),
             primary: const Color(0xFF1565C0),
+            primaryContainer: const Color(0xFFD6E6FB),
+            onPrimaryContainer: const Color(0xFF0B2A52),
           );
     return ThemeData(
       colorScheme: scheme,
@@ -64,8 +97,10 @@ class MusicControlApp extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        toolbarHeight: 64,
+        titleSpacing: 20,
         titleTextStyle: TextStyle(
-          fontSize: 24,
+          fontSize: 28,
           fontWeight: FontWeight.w800,
           color: scheme.onSurface,
         ),
@@ -84,7 +119,7 @@ class MusicControlApp extends StatelessWidget {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surfaceContainer,
+        fillColor: scheme.surfaceContainerHigh,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide.none,
@@ -100,9 +135,18 @@ class MusicControlApp extends StatelessWidget {
           TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onSurface),
         ),
       ),
-      listTileTheme: const ListTileThemeData(
-        contentPadding: EdgeInsets.symmetric(horizontal: 16),
-        minVerticalPadding: 6,
+      listTileTheme: ListTileThemeData(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        minVerticalPadding: 8,
+        titleTextStyle: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: scheme.onSurface,
+        ),
+        subtitleTextStyle: TextStyle(
+          fontSize: 13,
+          color: scheme.onSurfaceVariant,
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(

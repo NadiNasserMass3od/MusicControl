@@ -4,6 +4,7 @@ import 'package:on_audio_query_pluse/on_audio_query.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../core/arabic_normalizer.dart';
+import '../core/settings.dart';
 import 'database.dart';
 
 /// Thrown by [LibraryScanner.scan] when audio access is not (or no longer) granted.
@@ -84,6 +85,7 @@ class LibraryScanner {
           album: Value(album),
           albumId: Value(s.albumId),
           extraTags: Value(extra),
+          folder: Value(_dirOf(path)),
           path: Value(path),
           durationMs: Value(s.duration ?? 0),
           trackNo: Value(s.track),
@@ -102,6 +104,7 @@ class LibraryScanner {
       }
       await db.deleteSongsNotIn(keep);
     });
+    await db.applyHiddenFolders(AppSettings.hiddenFolders.value);
     return keep.length;
   }
 
@@ -109,6 +112,11 @@ class LibraryScanner {
   String _clean(String? v) {
     final t = (v ?? '').trim();
     return t == '<unknown>' ? '' : t;
+  }
+
+  String _dirOf(String path) {
+    final i = path.lastIndexOf('/');
+    return i <= 0 ? '' : path.substring(0, i);
   }
 
   String _folderName(String path) {

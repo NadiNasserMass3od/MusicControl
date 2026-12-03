@@ -11,3 +11,6 @@ void showGlobalMessage(String text) {
       SnackBar(content: Text(text), duration: const Duration(seconds: 10)),
     );
 }
+
+/// Key of the app's navigator, for widgets that sit above it (the mini player).
+final GlobalKey<NavigatorState> navKey = GlobalKey<NavigatorState>();

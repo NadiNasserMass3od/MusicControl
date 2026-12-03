@@ -10,13 +10,26 @@ import '../main.dart';
 import 'song_tile.dart';
 
 class _Hits {
-  const _Hits(this.songs, this.lyricOnly);
+  const _Hits(this.songs, this.lyricSongs, this.snippets);
   final List<Song> songs;
-  final Set<int> lyricOnly;
+  final List<Song> lyricSongs;
+  final Map<int, String> snippets;
 }
 
-/// Search over title, artist, album and file/folder name, and optionally
-/// lyrics. Words and the query go through the same Arabic normalisation.
+enum _Scope { all, songs, lyrics }
+
+List<int> _merge(List<int> first, List<int> second) {
+  final seen = <int>{};
+  return [
+    for (final id in [...first, ...second])
+      if (seen.add(id)) id,
+  ];
+}
+
+/// Search over title, artist, album and file/folder name, and over the saved
+/// lyrics. The query and the stored text go through the same Arabic
+/// normalisation. A hit can be a whole phrase anywhere in the text (also
+/// inside a word) or all the typed words as word starts.
 class SearchTab extends StatefulWidget {
   const SearchTab({super.key, this.autofocus = false});
 
@@ -30,6 +43,7 @@ class _SearchTabState extends State<SearchTab> {
   final TextEditingController _controller = TextEditingController();
   Timer? _debounce;
   Future<_Hits>? _future;
+  _Scope _scope = _Scope.all;
 
   @override
   void dispose() {
@@ -49,14 +63,91 @@ class _SearchTabState extends State<SearchTab> {
   }
 
   Future<_Hits> _search(String text, bool lyrics) async {
+    final nq = normalizeArabic(text);
     final fts = buildFtsQuery(text);
-    if (fts == null) return const _Hits([], {});
-    final meta = await db.searchSongIds(fts);
-    final inLyrics = lyrics ? await db.searchLyricsSongIds(fts) : <int>[];
-    final metaSet = meta.toSet();
-    final lyricOnly = inLyrics.where((i) => !metaSet.contains(i)).toList();
-    final songs = await db.songsByIds([...meta, ...lyricOnly]);
-    return _Hits(songs, lyricOnly.toSet());
+    if (nq.isEmpty || fts == null) return const _Hits([], [], {});
+    // Songs: phrase anywhere first, then every word as a word start.
+    final metaIds = _merge(await db.metaPhraseIds(nq), await db.searchSongIds(fts));
+    final metaSet = metaIds.toSet();
+    var lyricIds = <int>[];
+    if (lyrics) {
+      lyricIds = _merge(await db.lyricsPhraseIds(nq), await db.searchLyricsSongIds(fts))
+          .where((i) => !metaSet.contains(i))
+          .toList();
+    }
+    final songs = await db.songsByIds(metaIds.take(300).toList());
+    final lyricSongs = await db.songsByIds(lyricIds.take(300).toList());
+    // The matching line of each lyrics hit, shown under the title.
+    final snippets = <int, String>{};
+    final words = nq.split(' ');
+    for (final s in lyricSongs.take(60)) {
+      final row = await db.getLyrics(s.id);
+      if (row == null) continue;
+      String? best;
+      for (final line in row.plain.split('\n')) {
+        final n = normalizeArabic(line);
+        if (n.contains(nq) || words.every(n.contains)) {
+          best = line.trim();
+          break;
+        }
+      }
+      if (best != null) snippets[s.id] = best;
+    }
+    return _Hits(songs, lyricSongs, snippets);
+  }
+
+  Widget _chip(String label, _Scope scope) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: _scope == scope,
+        onSelected: (_) => setState(() => _scope = scope),
+      ),
+    );
+  }
+
+  Widget _header(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+        child: Text(
+          text,
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+      );
+
+  Widget _results(_Hits hits) {
+    final showSongs = _scope != _Scope.lyrics;
+    final showLyrics = _scope != _Scope.songs;
+    final songs = showSongs ? hits.songs : const <Song>[];
+    final lyricSongs = showLyrics ? hits.lyricSongs : const <Song>[];
+    if (songs.isEmpty && lyricSongs.isEmpty) {
+      return const Center(child: Text('مفيش نتايج'));
+    }
+    final items = <Widget>[];
+    if (songs.isNotEmpty) {
+      items.add(_header('الأغاني (${songs.length})'));
+      for (var i = 0; i < songs.length; i++) {
+        items.add(
+          SongTile(song: songs[i], onTap: () => playFrom(context, songs, i)),
+        );
+      }
+    }
+    if (lyricSongs.isNotEmpty) {
+      items.add(_header('في الكلمات (${lyricSongs.length})'));
+      for (var i = 0; i < lyricSongs.length; i++) {
+        items.add(
+          SongTile(
+            song: lyricSongs[i],
+            subtitleText: hits.snippets[lyricSongs[i].id],
+            onTap: () => playFrom(context, lyricSongs, i),
+          ),
+        );
+      }
+    }
+    return ListView(children: items);
   }
 
   @override
@@ -64,7 +155,7 @@ class _SearchTabState extends State<SearchTab> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: TextField(
             controller: _controller,
             autofocus: widget.autofocus,
@@ -85,6 +176,16 @@ class _SearchTabState extends State<SearchTab> {
             ),
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Row(
+            children: [
+              _chip('الكل', _Scope.all),
+              _chip('الأغاني', _Scope.songs),
+              _chip('الكلمات', _Scope.lyrics),
+            ],
+          ),
+        ),
         ValueListenableBuilder<bool>(
           valueListenable: AppSettings.searchLyrics,
           builder: (context, on, _) => StreamBuilder<int>(
@@ -95,15 +196,15 @@ class _SearchTabState extends State<SearchTab> {
               if (!on) {
                 note = 'البحث في الكلمات مقفول من الإعدادات';
               } else if (count == 0) {
-                note = 'الكلمات المحفوظة هتظهر هنا في البحث. لسه مفيش كلمات محفوظة.';
+                note = 'لسه مفيش كلمات محفوظة. الكلمات اللي على الموبايل بتتضاف تلقائي.';
               } else {
                 note = 'بيدور كمان في كلمات $count أغنية';
               }
               return Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                 child: Row(
                   children: [
-                    const Icon(Icons.lyrics_rounded, size: 16),
+                    const Icon(Icons.lyrics_outlined, size: 16),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(note, style: Theme.of(context).textTheme.bodySmall),
@@ -126,21 +227,7 @@ class _SearchTabState extends State<SearchTab> {
                     if (!snap.hasData) {
                       return const Center(child: CircularProgressIndicator());
                     }
-                    final hits = snap.data!;
-                    if (hits.songs.isEmpty) {
-                      return const Center(child: Text('مفيش نتايج'));
-                    }
-                    return ListView.builder(
-                      itemCount: hits.songs.length,
-                      itemExtent: 72,
-                      itemBuilder: (context, i) => SongTile(
-                        song: hits.songs[i],
-                        trailingText: hits.lyricOnly.contains(hits.songs[i].id)
-                            ? 'في الكلمات'
-                            : null,
-                        onTap: () => playFrom(context, hits.songs, i),
-                      ),
-                    );
+                    return _results(snap.data!);
                   },
                 ),
         ),

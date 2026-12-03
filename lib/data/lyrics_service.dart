@@ -65,6 +65,25 @@ List<LrcLine> parseLrc(String text) {
   return out;
 }
 
+/// One answer from LRCLIB, shown in the list so the user can pick.
+class LyricsCandidate {
+  const LyricsCandidate({
+    required this.track,
+    required this.artist,
+    required this.album,
+    required this.seconds,
+    required this.plain,
+    this.synced,
+  });
+
+  final String track;
+  final String artist;
+  final String album;
+  final int seconds;
+  final String plain;
+  final String? synced;
+}
+
 class LyricsService {
   static const String _userAgent =
       'MusicControl/0.1.0 (https://github.com/NadiNasserMass3od/MusicControl)';
@@ -159,6 +178,65 @@ class LyricsService {
     }
   }
 
+  /// Searches LRCLIB with the fields the user typed. Returns every answer
+  /// that has lyrics, best first.
+  Future<List<LyricsCandidate>> searchOnline({
+    required String title,
+    String artist = '',
+    String album = '',
+  }) async {
+    final headers = {'User-Agent': _userAgent};
+    Future<List<dynamic>> run(Map<String, String> params) async {
+      final r = await http
+          .get(Uri.https('lrclib.net', '/api/search', params), headers: headers)
+          .timeout(const Duration(seconds: 15));
+      _checkRate(r);
+      if (r.statusCode != 200) {
+        throw LyricsException('الخدمة رجعت خطأ (${r.statusCode})');
+      }
+      return jsonDecode(utf8.decode(r.bodyBytes)) as List<dynamic>;
+    }
+
+    try {
+      var list = await run({
+        'track_name': title,
+        if (artist.isNotEmpty) 'artist_name': artist,
+        if (album.isNotEmpty) 'album_name': album,
+      });
+      if (list.isEmpty) {
+        // Looser: one free-text query.
+        list = await run({'q': '$title $artist'.trim()});
+      }
+      final out = <LyricsCandidate>[];
+      for (final e in list) {
+        final m = e as Map<String, dynamic>;
+        if (m['instrumental'] == true) continue;
+        final plain = (m['plainLyrics'] as String?)?.trim() ?? '';
+        final synced = (m['syncedLyrics'] as String?)?.trim() ?? '';
+        if (plain.isEmpty && synced.isEmpty) continue;
+        out.add(
+          LyricsCandidate(
+            track: (m['trackName'] as String?) ?? '',
+            artist: (m['artistName'] as String?) ?? '',
+            album: (m['albumName'] as String?) ?? '',
+            seconds: ((m['duration'] as num?) ?? 0).round(),
+            plain: plain.isNotEmpty ? plain : stripLrc(synced),
+            synced: synced.isEmpty ? null : synced,
+          ),
+        );
+      }
+      // Synced lyrics first.
+      out.sort((a, b) => (b.synced != null ? 1 : 0) - (a.synced != null ? 1 : 0));
+      return out;
+    } on SocketException {
+      throw LyricsException('مفيش اتصال بالإنترنت');
+    } on http.ClientException {
+      throw LyricsException('مفيش اتصال بالإنترنت');
+    } on FormatException {
+      throw LyricsException('رد الخدمة مش مفهوم');
+    }
+  }
+
   void _checkRate(http.Response r) {
     if (r.statusCode == 429) {
       final wait = int.tryParse(r.headers['retry-after'] ?? '');
@@ -195,7 +273,8 @@ class LyricsService {
       final version = head[3];
       if (version != 3 && version != 4) return null;
       final size = (head[6] << 21) | (head[7] << 14) | (head[8] << 7) | head[9];
-      if (size <= 0 || size > 32 * 1024 * 1024) return null;
+      // Tags with big embedded pictures are skipped, reading them is slow.
+      if (size <= 0 || size > 3 * 1024 * 1024) return null;
       final data = raf.readSync(size);
       var pos = 0;
       while (pos + 10 <= data.length) {

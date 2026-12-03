@@ -47,6 +47,7 @@ class SongTile extends StatelessWidget {
     required this.song,
     this.onTap,
     this.trailingText,
+    this.subtitleText,
     this.onRemove,
   });
 
@@ -55,6 +56,9 @@ class SongTile extends StatelessWidget {
 
   /// Shown instead of the duration (play count, "found in lyrics", ...).
   final String? trailingText;
+
+  /// Replaces the artist line (the matching lyric line in search).
+  final String? subtitleText;
 
   /// When set, the menu gets a "remove from this list" entry.
   final VoidCallback? onRemove;
@@ -94,7 +98,7 @@ class SongTile extends StatelessWidget {
       ),
       title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        song.artist.isEmpty ? 'فنان غير معروف' : song.artist,
+        subtitleText ?? (song.artist.isEmpty ? 'فنان غير معروف' : song.artist),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

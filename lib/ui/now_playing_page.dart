@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart' show LoopMode;
 import 'package:on_audio_query_pluse/on_audio_query.dart';
 
+import '../data/database.dart';
 import '../data/queries.dart';
 import '../main.dart';
+import 'song_picker_page.dart';
+import 'song_tile.dart' show withAudio, showMessage;
 import 'lyrics_page.dart';
 import 'queue_page.dart';
 
@@ -28,12 +31,71 @@ class NowPlayingPage extends StatelessWidget {
     );
   }
 
+  Future<void> _addNext(BuildContext context) async {
+    final song = await Navigator.of(context).push<Song>(
+      MaterialPageRoute<Song>(builder: (_) => const SongPickerPage()),
+    );
+    if (song == null || !context.mounted) return;
+    await withAudio(context, () => audioHandler.playNext(song));
+    showMessage(context, 'هتشتغل "${song.title}" بعد الأغنية دي، وبعدها القائمة تكمل زي ما هي');
+  }
+
+  Future<void> _sleep(BuildContext context) async {
+    final choice = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final m in const [15, 30, 45, 60, 90])
+              ListTile(
+                leading: const Icon(Icons.bedtime_outlined),
+                title: Text('بعد $m دقيقة'),
+                onTap: () => Navigator.pop(c, m),
+              ),
+            if (audioHandler.sleepUntil.value != null)
+              ListTile(
+                leading: const Icon(Icons.timer_off_outlined),
+                title: const Text('إلغاء مؤقت النوم'),
+                onTap: () => Navigator.pop(c, 0),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null) return;
+    audioHandler.setSleepTimer(choice == 0 ? null : Duration(minutes: choice));
+    if (context.mounted) {
+      showMessage(
+        context,
+        choice == 0 ? 'اتلغى مؤقت النوم' : 'الموسيقى هتقف بعد $choice دقيقة',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('يشتغل الآن'),
         actions: [
+          ValueListenableBuilder<DateTime?>(
+            valueListenable: audioHandler.sleepUntil,
+            builder: (context, until, _) => IconButton(
+              tooltip: 'مؤقت النوم',
+              icon: Icon(
+                until == null ? Icons.bedtime_outlined : Icons.bedtime_rounded,
+                color: until == null ? null : Theme.of(context).colorScheme.primary,
+              ),
+              onPressed: () => _sleep(context),
+            ),
+          ),
+          IconButton(
+            tooltip: 'شغّل أغنية بعد دي',
+            icon: const Icon(Icons.playlist_add_rounded),
+            onPressed: () => _addNext(context),
+          ),
           IconButton(
             tooltip: 'الكلمات',
             icon: const Icon(Icons.lyrics_rounded),

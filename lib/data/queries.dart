@@ -9,6 +9,18 @@ class PlaylistInfo {
   final int count;
 }
 
+class FolderInfo {
+  const FolderInfo(this.path, this.count, this.hidden);
+  final String path;
+  final int count;
+  final bool hidden;
+
+  String get name {
+    final parts = path.split('/').where((p) => p.isNotEmpty).toList();
+    return parts.isEmpty ? path : parts.last;
+  }
+}
+
 class SongCount {
   const SongCount(this.song, this.count);
   final Song song;
@@ -22,11 +34,15 @@ extension AppQueries on AppDatabase {
   // Songs ---------------------------------------------------------------
 
   Stream<List<Song>> watchAllSongs() {
-    return (select(songs)..orderBy([(t) => OrderingTerm.asc(t.title)])).watch();
+    return (select(songs)
+          ..where((t) => t.hidden.equals(false))
+          ..orderBy([(t) => OrderingTerm.asc(t.title)]))
+        .watch();
   }
 
   Stream<List<Song>> watchRecentSongs() {
     return (select(songs)
+          ..where((t) => t.hidden.equals(false))
           ..orderBy([(t) => OrderingTerm.desc(t.dateAddedSec)])
           ..limit(200))
         .watch();
@@ -35,7 +51,7 @@ extension AppQueries on AppDatabase {
   /// Songs for [ids], in the same order as [ids].
   Future<List<Song>> songsByIds(List<int> ids) async {
     if (ids.isEmpty) return [];
-    final rows = await (select(songs)..where((t) => t.id.isIn(ids))).get();
+    final rows = await (select(songs)..where((t) => t.id.isIn(ids) & t.hidden.equals(false))).get();
     final byId = {for (final s in rows) s.id: s};
     return [for (final id in ids) if (byId[id] != null) byId[id]!];
   }
@@ -51,7 +67,7 @@ extension AppQueries on AppDatabase {
   Stream<List<SongCount>> watchMostPlayed() {
     return customSelect(
       'SELECT s.*, COUNT(p.id) AS cnt FROM songs s '
-      'JOIN plays p ON p.song_id = s.id '
+      'JOIN plays p ON p.song_id = s.id WHERE s.hidden = 0 '
       'GROUP BY s.id ORDER BY cnt DESC, MAX(p.played_at_ms) DESC LIMIT 100',
       readsFrom: {songs, plays},
     ).watch().map(
@@ -164,6 +180,57 @@ extension AppQueries on AppDatabase {
   Future<void> deleteLyrics(int songId) async {
     await (delete(lyrics)..where((t) => t.songId.equals(songId))).go();
     await customStatement('DELETE FROM lyrics_fts WHERE rowid = ?', [songId]);
+  }
+
+  /// Folders with their song counts (hidden ones included), for the settings.
+  Future<List<FolderInfo>> allFolders() async {
+    final rows = await customSelect(
+      "SELECT folder, COUNT(*) AS cnt, MAX(hidden) AS hid FROM songs "
+      "WHERE folder <> '' GROUP BY folder ORDER BY folder",
+      readsFrom: {songs},
+    ).get();
+    return rows
+        .map((r) => FolderInfo(
+              r.read<String>('folder'),
+              r.read<int>('cnt'),
+              r.read<int>('hid') == 1,
+            ))
+        .toList();
+  }
+
+  /// Songs whose normalised title, artist, album or file name contains [q]
+  /// anywhere (also inside a word).
+  Future<List<int>> metaPhraseIds(String q) async {
+    final rows = await customSelect(
+      'SELECT id FROM songs WHERE hidden = 0 AND (title_n LIKE ?1 OR artist_n LIKE ?1 '
+      'OR album_n LIKE ?1 OR extra_n LIKE ?1) ORDER BY title LIMIT 300',
+      variables: [Variable<String>('%$q%')],
+      readsFrom: {songs},
+    ).get();
+    return rows.map((r) => r.read<int>('id')).toList();
+  }
+
+  /// Songs whose saved lyrics contain [q] anywhere.
+  Future<List<int>> lyricsPhraseIds(String q) async {
+    final rows = await customSelect(
+      'SELECT song_id FROM lyrics WHERE text_n LIKE ? LIMIT 300',
+      variables: [Variable<String>('%$q%')],
+      readsFrom: {lyrics},
+    ).get();
+    return rows.map((r) => r.read<int>('song_id')).toList();
+  }
+
+  /// Ids of songs that have no saved lyrics.
+  Future<List<int>> songIdsWithoutLyrics() async {
+    final rows = await customSelect(
+      'SELECT id FROM songs WHERE id NOT IN (SELECT song_id FROM lyrics)',
+      readsFrom: {songs, lyrics},
+    ).get();
+    return rows.map((r) => r.read<int>('id')).toList();
+  }
+
+  Future<Song?> songById(int id) {
+    return (select(songs)..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
   Stream<int> watchLyricsCount() {

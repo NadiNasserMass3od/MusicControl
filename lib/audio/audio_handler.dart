@@ -4,10 +4,12 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../core/breadcrumb.dart';
 import '../core/messages.dart';
+import '../core/settings.dart';
 import '../data/database.dart';
 import '../data/queries.dart';
 
@@ -27,6 +29,12 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   Duration? _lastPosition;
   bool _counted = false;
 
+  /// When the sleep timer will pause playback, or null.
+  final ValueNotifier<DateTime?> sleepUntil = ValueNotifier<DateTime?>(null);
+  Timer? _sleepTimer;
+  Timer? _saveTimer;
+  bool _restoring = false;
+
   Stream<bool> get shuffleStream => _player.shuffleModeEnabledStream;
   Stream<LoopMode> get loopStream => _player.loopModeStream;
 
@@ -43,7 +51,14 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     _player.playerStateStream.listen((_) {}, onError: (Object e, StackTrace s) {
       showGlobalMessage('خطأ في التشغيل: $e');
     });
+    _saveTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (_player.playing) _saveResume();
+    });
+    _player.playingStream.listen((playing) {
+      if (!playing) _saveResume();
+    });
     _player.currentIndexStream.listen((index) {
+      _saveResume();
       _listened = Duration.zero;
       _lastPosition = null;
       _counted = false;
@@ -60,6 +75,101 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
         _player.seek(Duration.zero, index: 0);
       }
     });
+  }
+
+  /// Remembers the queue and position so the app can pick up where it left.
+  void _saveResume() {
+    try {
+      final prefs = AppSettings.prefs;
+      final items = queue.value;
+      if (_restoring || prefs == null || items.isEmpty) return;
+      final ids = [
+        for (final i in items)
+          if (i.extras?['songId'] is int) '${i.extras!['songId']}',
+      ];
+      if (ids.length != items.length) return;
+      prefs.setStringList('resumeIds', ids);
+      prefs.setInt('resumeIndex', _player.currentIndex ?? 0);
+      prefs.setInt('resumePosMs', _player.position.inMilliseconds);
+    } catch (_) {}
+  }
+
+  /// Loads the last queue, paused, at the saved position. Does nothing when
+  /// something is already loaded.
+  Future<void> restoreLast() async {
+    _restoring = true;
+    try {
+      final prefs = AppSettings.prefs;
+      if (prefs == null || queue.value.isNotEmpty) return;
+      final ids = (prefs.getStringList('resumeIds') ?? const <String>[])
+          .map(int.tryParse)
+          .whereType<int>()
+          .toList();
+      if (ids.isEmpty) return;
+      final index = prefs.getInt('resumeIndex') ?? 0;
+      final pos = prefs.getInt('resumePosMs') ?? 0;
+      final currentId = index >= 0 && index < ids.length ? ids[index] : null;
+      final songs = (await _db.songsByIds(ids))
+          .where((s) => File(s.path).existsSync())
+          .toList();
+      if (songs.isEmpty) return;
+      var start = songs.indexWhere((s) => s.id == currentId);
+      var position = Duration(milliseconds: pos);
+      if (start < 0) {
+        start = 0;
+        position = Duration.zero;
+      }
+      final items = songs.map(_itemFor).toList();
+      queue.add(items);
+      await _step(
+        'استرجاع آخر قائمة',
+        _player.setAudioSources(
+          songs.map(_sourceFor).toList(),
+          initialIndex: start,
+          initialPosition: position,
+          preload: false,
+        ),
+        20,
+      );
+      mediaItem.add(items[start]);
+    } catch (_) {
+      // Resume is a convenience, never an error.
+    } finally {
+      await Future<void>.delayed(const Duration(seconds: 1));
+      _restoring = false;
+    }
+  }
+
+  /// Pauses playback after [d]. Null cancels.
+  void setSleepTimer(Duration? d) {
+    _sleepTimer?.cancel();
+    if (d == null) {
+      sleepUntil.value = null;
+      return;
+    }
+    sleepUntil.value = DateTime.now().add(d);
+    _sleepTimer = Timer(d, () {
+      _player.pause();
+      sleepUntil.value = null;
+    });
+  }
+
+  Future<void> moveInQueue(int from, int to) async {
+    final items = [...queue.value];
+    if (from < 0 || from >= items.length || to < 0 || to >= items.length) return;
+    final it = items.removeAt(from);
+    items.insert(to, it);
+    queue.add(items);
+    await _player.moveAudioSource(from, to);
+    _saveResume();
+  }
+
+  Future<void> clearQueue() async {
+    await _player.stop();
+    await _player.clearAudioSources();
+    queue.add(<MediaItem>[]);
+    mediaItem.add(null);
+    AppSettings.prefs?.remove('resumeIds');
   }
 
   void _countPlay(Duration position) {
