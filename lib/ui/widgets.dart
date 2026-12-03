@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../data/database.dart' show Song;
 import '../core/i18n.dart';
+import '../core/settings.dart';
+import 'song_tile.dart' show playFrom;
+import 'songs_tab.dart' show SongList;
 
 /// Spacing and type scale used everywhere, so screens line up.
 class Gap {
@@ -12,7 +15,9 @@ class Gap {
 /// Shows the current sort and the count above a list. It only displays:
 /// every choice lives in the top overflow menu.
 class SortRow extends StatelessWidget {
-  const SortRow({super.key, required this.label, required this.countText});
+  const SortRow({super.key, required this.label, required this.countText, this.actions = const []});
+
+  final List<Widget> actions;
 
   final String label;
   final String countText;
@@ -35,8 +40,70 @@ class SortRow extends StatelessWidget {
             child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: grey),
           ),
           const SizedBox(width: 12),
-          Text(countText, maxLines: 1, softWrap: false, style: grey),
+          if (countText.isNotEmpty) Text(countText, maxLines: 1, softWrap: false, style: grey),
+          ...actions,
         ],
+      ),
+    );
+  }
+}
+
+/// Small round icon button used at the end of a sort row.
+Widget rowAction(BuildContext context, IconData icon, String tip, VoidCallback? onTap, {bool on = false}) {
+  final scheme = Theme.of(context).colorScheme;
+  return IconButton(
+    tooltip: tip,
+    visualDensity: VisualDensity.compact,
+    constraints: const BoxConstraints(minWidth: 36, minHeight: 32),
+    padding: EdgeInsets.zero,
+    iconSize: 22,
+    color: on ? Colors.redAccent : scheme.onSurfaceVariant,
+    icon: Icon(icon),
+    onPressed: onTap,
+  );
+}
+
+/// Location chain: storage root, then each folder, with chevrons.
+class Breadcrumb extends StatelessWidget {
+  const Breadcrumb({super.key, required this.parts, this.onTap});
+
+  final List<String> parts;
+  final void Function(int index)? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final kids = <Widget>[];
+    for (var i = 0; i < parts.length; i++) {
+      final last = i == parts.length - 1;
+      if (i > 0) {
+        kids.add(Icon(Icons.chevron_right_rounded, size: 18, color: scheme.onSurfaceVariant));
+      }
+      kids.add(
+        InkWell(
+          onTap: last || onTap == null ? null : () => onTap!(i),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            child: Text(
+              parts[i],
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: last ? FontWeight.w800 : FontWeight.w600,
+                color: last ? scheme.onSurface : scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        reverse: false,
+        padding: const EdgeInsetsDirectional.fromSTEB(Gap.page - 4, 0, Gap.page, 0),
+        children: [Center(child: Row(children: kids))],
       ),
     );
   }
@@ -219,7 +286,7 @@ class SectionHeading extends StatelessWidget {
 }
 
 typedef OpenDrill = void Function(String title, Widget body,
-    {VoidCallback? onPlayAll, int? count, List<Song>? songs});
+    {VoidCallback? onPlayAll, int? count, List<Song>? songs, List<String>? crumbs});
 
 /// The folder, album, artist or playlist the user has open right now, so the
 /// search can default to it. Null when a plain list is showing.
@@ -248,8 +315,14 @@ class _DrillHostState extends State<DrillHost> {
   Widget? _body;
   VoidCallback? _play;
   int? _count;
+  List<Song>? _songs;
+  List<String>? _crumbs;
+  bool _favOnly = false;
 
-  void _open(String title, Widget body, {VoidCallback? onPlayAll, int? count, List<Song>? songs}) {
+  void _open(String title, Widget body, {VoidCallback? onPlayAll, int? count, List<Song>? songs, List<String>? crumbs}) {
+    _songs = songs;
+    _crumbs = crumbs;
+    _favOnly = false;
     if (songs != null) searchScope.value = SearchScope(title, {for (final x in songs) x.id});
     setState(() {
       _count = count;
@@ -284,40 +357,57 @@ class _DrillHostState extends State<DrillHost> {
       child: open
           ? Column(
               children: [
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 8, 0),
-                  child: SizedBox(
-                    height: 44,
-                    child: Row(
-                      children: [
-                        IconButton(
-                          tooltip: tr('رجوع'),
-                          visualDensity: VisualDensity.compact,
-                          icon: const BackButtonIcon(),
-                          onPressed: _close,
-                        ),
-                        Expanded(
-                          child: Text(
-                            _count == null
-                                ? (_title ?? '')
-                                : '${_title ?? ''}  \u2022  ${tr('$_count أغنية')}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                        if (_play != null)
-                          IconButton(
-                            tooltip: tr('تشغيل الكل'),
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.play_arrow_rounded, size: 28),
-                            onPressed: _play,
-                          ),
-                      ],
-                    ),
-                  ),
+                Breadcrumb(
+                  parts: [tr('التخزين الداخلي'), ...(_crumbs ?? [_title ?? ''])],
+                  onTap: (i) => _close(),
                 ),
-                Expanded(child: _body!),
+                ValueListenableBuilder<Set<int>>(
+                  valueListenable: AppSettings.favorites,
+                  builder: (context, favs, _) {
+                    final songs = _songs;
+                    final shown = songs == null
+                        ? null
+                        : (_favOnly ? songs.where((x) => favs.contains(x.id)).toList() : songs);
+                    return Column(
+                      children: [
+                        SortRow(
+                          label: tr('${shown?.length ?? _count ?? 0} أغنية'),
+                          countText: '',
+                          actions: [
+                            if (songs != null)
+                              rowAction(
+                                context,
+                                _favOnly ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                tr('المفضلة'),
+                                () => setState(() => _favOnly = !_favOnly),
+                                on: _favOnly,
+                              ),
+                            if (shown != null)
+                              rowAction(
+                                context,
+                                Icons.shuffle_rounded,
+                                tr('تشغيل عشوائي'),
+                                shown.isEmpty ? null : () => playFrom(context, [...shown]..shuffle(), 0),
+                              ),
+                          ],
+                        ),
+                        SizedBox(
+                          height: 0,
+                          width: 0,
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                Expanded(
+                  child: _songs != null && _favOnly
+                      ? ValueListenableBuilder<Set<int>>(
+                          valueListenable: AppSettings.favorites,
+                          builder: (context, favs, _) =>
+                              SongList(songs: _songs!.where((x) => favs.contains(x.id)).toList()),
+                        )
+                      : _body!,
+                ),
               ],
             )
           : widget.builder(context, _open),

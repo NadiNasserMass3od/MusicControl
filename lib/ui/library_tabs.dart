@@ -10,6 +10,12 @@ import 'song_tile.dart';
 import 'widgets.dart';
 import 'songs_tab.dart';
 
+List<String> _crumbsOf(String path) {
+  var parts = path.split('/').where((p) => p.isNotEmpty).toList();
+  if (parts.length > 2 && parts[0] == 'storage') parts = parts.sublist(parts[1] == 'emulated' ? 3 : 2);
+  return parts.isEmpty ? [path] : parts;
+}
+
 class _Group {
   _Group(this.name, this.subtitle, [this.path = '']);
   final String name;
@@ -218,9 +224,32 @@ class FoldersTab extends StatelessWidget {
           _sortGroups(groups, by);
           return Column(
             children: [
+              Breadcrumb(parts: [tr('التخزين الداخلي')]),
               SortRow(
                 label: tr(groupSortOptions[by] ?? ''),
                 countText: tr('${groups.length} مجلد'),
+                actions: [
+                  rowAction(
+                    context,
+                    Icons.favorite_border_rounded,
+                    tr('المفضلة'),
+                    () {
+                      final all = [for (final g in groups) ...g.songs];
+                      final favs = AppSettings.favorites.value;
+                      final list = all.where((x) => favs.contains(x.id)).toList();
+                      open(tr('المفضلة'), SongList(songs: list),
+                          onPlayAll: () => playFrom(context, list, 0), count: list.length, songs: list);
+                    },
+                  ),
+                  rowAction(
+                    context,
+                    Icons.shuffle_rounded,
+                    tr('تشغيل عشوائي'),
+                    groups.isEmpty
+                        ? null
+                        : () => playFrom(context, [for (final g in groups) ...g.songs]..shuffle(), 0),
+                  ),
+                ],
               ),
               Expanded(
                 child: _GroupList(
@@ -323,6 +352,7 @@ class _GroupList extends StatelessWidget {
                     onPlayAll: () => playFrom(context, g.songs, 0),
                     count: g.songs.length,
                     songs: g.songs,
+                    crumbs: g.path.isEmpty ? null : _crumbsOf(g.path),
                   ),
                 ),
               );
