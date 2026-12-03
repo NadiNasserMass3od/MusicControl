@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/breadcrumb.dart';
@@ -18,7 +20,10 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final LibraryScanner _scanner = LibraryScanner(db);
-  bool? _allowed = true;
+  bool? _allowed;
+  // While the system permission dialog is open the plugin must not get any
+  // other call: it keeps one global reply slot and would answer the wrong one.
+  bool _requesting = false;
   bool _scanning = false;
   bool _askedBefore = false;
   bool _blocked = false;
@@ -50,19 +55,38 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   // revoked while the app was in the background): check again.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _checkAndScan();
+    if (state == AppLifecycleState.resumed && !_requesting) _checkAndScan();
   }
 
-  /// Tries the scan directly. The real plugin call decides: if it says the
-  /// permission is missing, the permission screen is shown.
+  /// Checks the permission (instant), shows the stored library right away,
+  /// then scans in the background. Nothing touches the media plugin before the
+  /// permission is granted.
   Future<void> _checkAndScan() async {
-    await _rescan();
+    if (_requesting) return;
+    try {
+      final ok = await _scanner.hasPermission();
+      if (!mounted) return;
+      setState(() => _allowed = ok);
+      if (ok) unawaited(_rescan());
+    } catch (e, s) {
+      reportFatal(e, s, 'فحص الإذن');
+    }
   }
 
   Future<void> _ask() async {
+    if (_requesting) return;
+    _requesting = true;
+    var ok = false;
     try {
       await _scanner.requestPermission();
-      final ok = await _scanner.hasPermission();
+    } catch (e, s) {
+      _requesting = false;
+      reportFatal(e, s, 'طلب الإذن');
+      return;
+    }
+    _requesting = false;
+    try {
+      ok = await _scanner.hasPermission();
       final blocked = ok ? false : await _scanner.isBlockedForever();
       if (!mounted) return;
       setState(() {
@@ -70,9 +94,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         _askedBefore = true;
         _blocked = blocked;
       });
-      if (ok) await _rescan();
+      if (ok) unawaited(_rescan());
     } catch (e, s) {
-      reportFatal(e, s, 'طلب الإذن');
+      reportFatal(e, s, 'فحص الإذن');
     }
   }
 
@@ -81,7 +105,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     setState(() => _scanning = true);
     try {
       await _scanner.scan();
-      if (mounted) setState(() => _allowed = true);
     } on PermissionLostException {
       // Permission was taken away: go back to the permission screen.
       if (mounted) setState(() => _allowed = false);

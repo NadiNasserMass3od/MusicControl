@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../core/breadcrumb.dart';
+import '../core/messages.dart';
 import '../data/database.dart';
 import '../data/queries.dart';
 
@@ -33,8 +37,12 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
 
     _player.playbackEventStream.listen(
       (event) => playbackState.add(_stateFrom(event)),
-      onError: (Object e, StackTrace s) {},
+      onError: (Object e, StackTrace s) =>
+          showGlobalMessage('خطأ في التشغيل: $e'),
     );
+    _player.playerStateStream.listen((_) {}, onError: (Object e, StackTrace s) {
+      showGlobalMessage('خطأ في التشغيل: $e');
+    });
     _player.currentIndexStream.listen((index) {
       _listened = Duration.zero;
       _lastPosition = null;
@@ -125,24 +133,50 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
 
   AudioSource _sourceFor(Song s) => AudioSource.uri(Uri.file(s.path), tag: s.id);
 
+  /// Runs one playback step with a time limit. A hang becomes a message that
+  /// names the step instead of silence.
+  Future<T> _step<T>(String name, Future<T> work, int seconds) async {
+    Breadcrumb.mark('play-$name');
+    try {
+      return await work.timeout(Duration(seconds: seconds));
+    } on TimeoutException {
+      throw 'تعطلت خطوة "$name" أكتر من $seconds ثانية';
+    }
+  }
+
   /// Replaces the queue with [songs] and starts playing at [startIndex].
   Future<void> playQueue(List<Song> songs, int startIndex) async {
     if (songs.isEmpty) return;
     Breadcrumb.mark('play-begin');
-    // Android 13+ shows no notification without this permission.
+    // Android 13+ shows no notification without this permission. Asked in the
+    // background so a dialog can never block playback.
     if (!await Permission.notification.isGranted) {
-      await Permission.notification.request();
+      unawaited(Permission.notification.request());
     }
     final items = songs.map(_itemFor).toList();
     queue.add(items);
-    await _player.setAudioSources(
-      songs.map(_sourceFor).toList(),
-      initialIndex: startIndex,
-      initialPosition: Duration.zero,
+    final song = songs[startIndex];
+    if (!File(song.path).existsSync()) {
+      throw 'ملف الأغنية مش موجود: ${song.path}';
+    }
+    await _step(
+      'تحميل الأغنية',
+      _player.setAudioSources(
+        songs.map(_sourceFor).toList(),
+        initialIndex: startIndex,
+        initialPosition: Duration.zero,
+        preload: true,
+      ),
+      20,
     );
-    Breadcrumb.mark('play-loaded');
     mediaItem.add(items[startIndex]);
-    await _player.play();
+    Breadcrumb.mark('play-start');
+    // play() finishes only when playback ends, so it is not awaited.
+    unawaited(
+      _player.play().catchError((Object e) {
+        showGlobalMessage('تعذر التشغيل: $e');
+      }),
+    );
     Breadcrumb.mark('play-done');
   }
 

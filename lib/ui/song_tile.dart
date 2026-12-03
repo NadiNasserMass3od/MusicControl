@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:on_audio_query_pluse/on_audio_query.dart';
 
@@ -23,8 +25,10 @@ void showMessage(BuildContext context, String text) {
 /// Runs [action] once the audio service is up. Shows a message on failure.
 Future<void> withAudio(BuildContext context, Future<void> Function() action) async {
   try {
-    await ensureAudio();
+    await ensureAudio().timeout(const Duration(seconds: 15));
     await action();
+  } on TimeoutException {
+    showMessage(context, 'خدمة الصوت لسه مابدأتش، جرب تاني بعد ثواني');
   } catch (e) {
     showMessage(context, 'تعذر التنفيذ: $e');
   }

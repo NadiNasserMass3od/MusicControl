@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'core/messages.dart';
 import 'ui/home_page.dart';
 
 class MusicControlApp extends StatelessWidget {
@@ -11,6 +12,7 @@ class MusicControlApp extends StatelessWidget {
     return MaterialApp(
       title: 'مشغل الموسيقى',
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: messengerKey,
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: const [

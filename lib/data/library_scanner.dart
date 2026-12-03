@@ -40,6 +40,10 @@ class LibraryScanner {
   /// Scans MediaStore and updates the database. Returns the number of songs.
   /// Throws [PermissionLostException] when the permission is missing.
   Future<int> scan() async {
+    // The plugin answers a query without permission with an error AND still
+    // runs the query, replying twice. That can kill the app, so never call it
+    // unless the status says granted.
+    if (!await hasPermission()) throw PermissionLostException();
     final List<SongModel> found;
     try {
       found = await _query.querySongs(
@@ -58,7 +62,9 @@ class LibraryScanner {
       // Skip ringtones, notifications and very short clips.
       if ((s.duration ?? 0) < 30000) continue;
       if (s.isMusic == false) continue;
-      final title = (s.title).trim().isEmpty ? s.displayNameWOExt : s.title;
+      var title = (s.title).trim().isEmpty ? s.displayNameWOExt : s.title;
+      // No real title tag: the file name stands in, make it readable.
+      if (title == s.displayNameWOExt) title = title.replaceAll('_', ' ').trim();
       final artist = _clean(s.artist);
       final album = _clean(s.album);
       final path = s.data;
