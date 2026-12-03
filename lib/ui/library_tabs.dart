@@ -161,6 +161,7 @@ class FoldersTab extends StatelessWidget {
                   SongList(songs: songs),
                   onPlayAll: () => playFrom(context, songs, 0),
                   count: songs.length,
+                  songs: songs,
                 ),
         child: SizedBox(
           width: 140,
@@ -321,6 +322,7 @@ class _GroupList extends StatelessWidget {
                     SongList(songs: g.songs),
                     onPlayAll: () => playFrom(context, g.songs, 0),
                     count: g.songs.length,
+                    songs: g.songs,
                   ),
                 ),
               );
@@ -385,6 +387,7 @@ class _AlbumGrid extends StatelessWidget {
             SongList(songs: g.songs),
             onPlayAll: () => playFrom(context, g.songs, 0),
                     count: g.songs.length,
+                    songs: g.songs,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

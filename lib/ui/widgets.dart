@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../data/database.dart' show Song;
 import '../core/i18n.dart';
 
 /// Spacing and type scale used everywhere, so screens line up.
@@ -217,7 +218,18 @@ class SectionHeading extends StatelessWidget {
   }
 }
 
-typedef OpenDrill = void Function(String title, Widget body, {VoidCallback? onPlayAll, int? count});
+typedef OpenDrill = void Function(String title, Widget body,
+    {VoidCallback? onPlayAll, int? count, List<Song>? songs});
+
+/// The folder, album, artist or playlist the user has open right now, so the
+/// search can default to it. Null when a plain list is showing.
+class SearchScope {
+  const SearchScope(this.name, this.ids);
+  final String name;
+  final Set<int> ids;
+}
+
+final ValueNotifier<SearchScope?> searchScope = ValueNotifier<SearchScope?>(null);
 
 /// Lets a tab open an album, artist, folder or playlist inside its own page.
 /// The tab strip and mini player stay; the system back button (or the arrow)
@@ -237,7 +249,8 @@ class _DrillHostState extends State<DrillHost> {
   VoidCallback? _play;
   int? _count;
 
-  void _open(String title, Widget body, {VoidCallback? onPlayAll, int? count}) {
+  void _open(String title, Widget body, {VoidCallback? onPlayAll, int? count, List<Song>? songs}) {
+    if (songs != null) searchScope.value = SearchScope(title, {for (final x in songs) x.id});
     setState(() {
       _count = count;
       _title = title;
@@ -246,7 +259,14 @@ class _DrillHostState extends State<DrillHost> {
     });
   }
 
+  @override
+  void dispose() {
+    if (_body != null) Future.microtask(() => searchScope.value = null);
+    super.dispose();
+  }
+
   void _close() => setState(() {
+        searchScope.value = null;
         _title = null;
         _body = null;
         _play = null;

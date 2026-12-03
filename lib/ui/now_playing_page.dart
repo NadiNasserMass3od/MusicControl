@@ -249,6 +249,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
 
   Widget _body(BuildContext context, MediaItem item, int? songId) {
     final scheme = Theme.of(context).colorScheme;
+    final lyricsOn = _lyricsView && songId != null && _drillSongs == null;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -317,6 +318,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               ],
             ),
           ),
+          if (!lyricsOn) ...[
           SizedBox(height: 16),
           Text(
             item.title,
@@ -367,6 +369,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
               ),
             ],
           ),
+          ],
           _SeekBar(duration: item.duration ?? Duration.zero),
           SizedBox(height: 4),
           _Controls(),

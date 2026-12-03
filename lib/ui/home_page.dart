@@ -13,6 +13,7 @@ import 'library_tabs.dart';
 import 'playlists_tab.dart';
 import 'lyrics_tab.dart';
 import 'search_tab.dart';
+import 'widgets.dart' show searchScope;
 import 'settings_page.dart';
 import 'songs_tab.dart';
 import 'folders_settings_page.dart';
@@ -50,11 +51,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       };
 
   void _openSearch() {
+    final scope = searchScope.value;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           appBar: AppBar(title: Text(tr('بحث'))),
-          body: SearchTab(autofocus: true),
+          body: SearchTab(autofocus: true, scope: scope),
         ),
       ),
     );

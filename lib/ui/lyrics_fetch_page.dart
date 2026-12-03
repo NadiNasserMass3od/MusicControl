@@ -8,6 +8,7 @@ import '../data/database.dart';
 import '../data/lyrics_service.dart';
 import '../data/queries.dart';
 import '../main.dart';
+import 'lyrics_page.dart';
 
 /// Form that asks LRCLIB and the Arabic web sources with what the user types. Pre-filled from the file
 /// tags, every field can be corrected. Tapping an answer saves it.
@@ -33,6 +34,7 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
   final LyricsService _service = LyricsService();
 
   bool _searching = false;
+  bool _saved = false;
   String? _message;
   List<LyricsCandidate>? _results;
 
@@ -97,7 +99,11 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
           releaseYear: Value(year.isEmpty ? null : year),
         ),
       );
-      if (mounted) Navigator.of(context).pop(true);
+      _saved = true;
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => LyricsPage(song: widget.song)),
+      );
     } catch (e) {
       if (mounted) setState(() => _message = tr('تعذر الحفظ: $e'));
     }
@@ -108,7 +114,12 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(_saved);
+      },
+      child: Scaffold(
       appBar: AppBar(title: Text(tr('جلب الكلمات'))),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -270,6 +281,7 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
               ),
           ],
         ],
+      ),
       ),
     );
   }

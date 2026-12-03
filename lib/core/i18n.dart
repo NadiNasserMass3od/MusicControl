@@ -43,6 +43,7 @@ const Map<String, String> _en = {
   'الفنان (اختياري)': 'Artist (optional)',
   'سنة الإصدار (اختياري)': 'Release year (optional)',
   'السنة 4 أرقام': 'Year must be 4 digits',
+  'كل المكتبة': 'Whole library',
   'الكلمات': 'Lyrics',
   'اكتب الكلمات': 'Write the lyrics',
   'حفظ': 'Save',

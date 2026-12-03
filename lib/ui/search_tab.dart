@@ -9,6 +9,7 @@ import '../data/database.dart';
 import '../data/queries.dart';
 import '../main.dart';
 import 'song_tile.dart';
+import 'widgets.dart' show SearchScope;
 
 class _Hits {
   const _Hits(this.songs, this.lyricSongs, this.snippets);
@@ -32,9 +33,10 @@ List<int> _merge(List<int> first, List<int> second) {
 /// normalisation. A hit can be a whole phrase anywhere in the text (also
 /// inside a word) or all the typed words as word starts.
 class SearchTab extends StatefulWidget {
-  const SearchTab({super.key, this.autofocus = false});
+  const SearchTab({super.key, this.autofocus = false, this.scope});
 
   final bool autofocus;
+  final SearchScope? scope;
 
   @override
   State<SearchTab> createState() => _SearchTabState();
@@ -45,6 +47,7 @@ class _SearchTabState extends State<SearchTab> {
   Timer? _debounce;
   Future<_Hits>? _future;
   _Scope _scope = _Scope.all;
+  late bool _inScope = widget.scope != null;
 
   @override
   void dispose() {
@@ -122,8 +125,10 @@ class _SearchTabState extends State<SearchTab> {
   Widget _results(_Hits hits) {
     final showSongs = _scope != _Scope.lyrics;
     final showLyrics = _scope != _Scope.songs;
-    final songs = showSongs ? hits.songs : <Song>[];
-    final lyricSongs = showLyrics ? hits.lyricSongs : <Song>[];
+    final ids = _inScope ? widget.scope?.ids : null;
+    bool keep(Song s) => ids == null || ids.contains(s.id);
+    final songs = showSongs ? hits.songs.where(keep).toList() : <Song>[];
+    final lyricSongs = showLyrics ? hits.lyricSongs.where(keep).toList() : <Song>[];
     if (songs.isEmpty && lyricSongs.isEmpty) {
       return Center(child: Text(tr('مفيش نتايج')));
     }
@@ -177,6 +182,29 @@ class _SearchTabState extends State<SearchTab> {
             ),
           ),
         ),
+        if (widget.scope != null)
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Row(
+              children: [
+                Padding(
+                  padding: EdgeInsetsDirectional.only(end: 8),
+                  child: ChoiceChip(
+                    avatar: Icon(Icons.folder_outlined, size: 16),
+                    label: Text(widget.scope!.name, overflow: TextOverflow.ellipsis),
+                    selected: _inScope,
+                    onSelected: (_) => setState(() => _inScope = true),
+                  ),
+                ),
+                ChoiceChip(
+                  avatar: Icon(Icons.library_music_outlined, size: 16),
+                  label: Text(tr('كل المكتبة')),
+                  selected: !_inScope,
+                  onSelected: (_) => setState(() => _inScope = false),
+                ),
+              ],
+            ),
+          ),
         Padding(
           padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Row(
