@@ -11,10 +11,12 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final LibraryScanner _scanner = LibraryScanner(db);
   bool? _allowed;
   bool _scanning = false;
+  bool _askedBefore = false;
+  bool _blocked = false;
 
   static const _tabs = [
     'الأغاني',
@@ -28,31 +30,59 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    _init();
+    WidgetsBinding.instance.addObserver(this);
+    _checkAndScan();
   }
 
-  Future<void> _init() async {
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Coming back from the settings page (or after the permission was
+  // revoked while the app was in the background): check again.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkAndScan();
+  }
+
+  /// Checks the permission first. The scan only runs when it is granted.
+  Future<void> _checkAndScan() async {
     try {
       final ok = await _scanner.hasPermission();
       if (!mounted) return;
       setState(() => _allowed = ok);
-      if (ok) await _rescan();
+      if (ok && !_scanning) await _rescan();
     } catch (e, s) {
-      reportFatal(e, s, 'الإذن والمسح');
+      reportFatal(e, s, 'فحص الإذن');
     }
   }
 
   Future<void> _ask() async {
-    final ok = await _scanner.requestPermission();
-    if (!mounted) return;
-    setState(() => _allowed = ok);
-    if (ok) await _rescan();
+    try {
+      final ok = await _scanner.requestPermission();
+      final blocked = ok ? false : await _scanner.isBlockedForever();
+      if (!mounted) return;
+      setState(() {
+        _allowed = ok;
+        _askedBefore = true;
+        _blocked = blocked;
+      });
+      if (ok) await _rescan();
+    } catch (e, s) {
+      reportFatal(e, s, 'طلب الإذن');
+    }
   }
 
   Future<void> _rescan() async {
+    if (_scanning) return;
     setState(() => _scanning = true);
     try {
       await _scanner.scan();
+    } on PermissionLostException {
+      // Permission was taken away: go back to the permission screen.
+      if (mounted) setState(() => _allowed = false);
     } catch (e, s) {
       reportFatal(e, s, 'مسح المكتبة');
     } finally {
@@ -60,33 +90,53 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Widget _permissionScreen() {
+    final String message;
+    if (_blocked) {
+      message = 'الإذن اتقفل من إعدادات الأندرويد. افتح الإعدادات، '
+          'ادخل على "الأذونات" وفعّل إذن الموسيقى والصوت، وارجع للتطبيق.';
+    } else if (_askedBefore) {
+      message = 'من غير الإذن التطبيق مش هيعرف يعرض أغانيك. '
+          'اضغط "اسمح بالوصول" وجرب تاني، أو فعّله من الإعدادات.';
+    } else {
+      message = 'التطبيق محتاج إذن قراءة الأغاني اللي على موبايلك عشان يعرضها.';
+    }
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.library_music, size: 64),
+              const SizedBox(height: 16),
+              Text(message, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              if (!_blocked)
+                FilledButton(
+                  onPressed: _ask,
+                  child: const Text('اسمح بالوصول'),
+                ),
+              if (_blocked || _askedBefore) ...[
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _scanner.openSettings,
+                  child: const Text('فتح إعدادات التطبيق'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_allowed == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    if (_allowed == false) {
-      return Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.library_music, size: 64),
-                const SizedBox(height: 16),
-                const Text(
-                  'التطبيق محتاج إذن قراءة الأغاني اللي على موبايلك عشان يعرضها.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                FilledButton(onPressed: _ask, child: const Text('اسمح بالوصول')),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
+    if (_allowed == false) return _permissionScreen();
     return DefaultTabController(
       length: _tabs.length,
       child: Scaffold(

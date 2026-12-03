@@ -1,9 +1,16 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:on_audio_query_pluse/on_audio_query.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../core/arabic_normalizer.dart';
 import 'database.dart';
+
+/// Thrown by [LibraryScanner.scan] when audio access is not (or no longer) granted.
+class PermissionLostException implements Exception {
+  @override
+  String toString() => 'PermissionLostException';
+}
 
 /// Reads the phone's audio files from MediaStore into the local database.
 /// Only files already on the phone; nothing is downloaded.
@@ -13,25 +20,39 @@ class LibraryScanner {
   final AppDatabase db;
   final OnAudioQuery _query = OnAudioQuery();
 
-  /// True when the app may read audio files. Android 13+ uses the audio
-  /// permission, older versions use storage.
-  Future<bool> hasPermission() async {
-    return await Permission.audio.isGranted || await Permission.storage.isGranted;
+  /// True when the app may read audio files. Asks the audio plugin itself,
+  /// because it knows which permission its Android version needs.
+  Future<bool> hasPermission() => _query.permissionsStatus();
+
+  /// Shows the system permission dialog. Returns true when granted.
+  Future<bool> requestPermission() => _query.permissionsRequest();
+
+  /// True when Android will no longer show the dialog (denied with
+  /// "don't ask again"), so only the app settings can fix it.
+  Future<bool> isBlockedForever() async {
+    return await Permission.audio.isPermanentlyDenied ||
+        await Permission.storage.isPermanentlyDenied;
   }
 
-  Future<bool> requestPermission() async {
-    if (await Permission.audio.request().isGranted) return true;
-    return await Permission.storage.request().isGranted;
-  }
+  /// Opens this app's system settings page.
+  Future<bool> openSettings() => openAppSettings();
 
   /// Scans MediaStore and updates the database. Returns the number of songs.
+  /// Throws [PermissionLostException] when the permission is missing.
   Future<int> scan() async {
-    final found = await _query.querySongs(
-      sortType: null,
-      orderType: OrderType.ASC_OR_SMALLER,
-      uriType: UriType.EXTERNAL,
-      ignoreCase: true,
-    );
+    if (!await hasPermission()) throw PermissionLostException();
+    final List<SongModel> found;
+    try {
+      found = await _query.querySongs(
+        sortType: null,
+        orderType: OrderType.ASC_OR_SMALLER,
+        uriType: UriType.EXTERNAL,
+        ignoreCase: true,
+      );
+    } on PlatformException catch (e) {
+      if (e.code == 'MissingPermissions') throw PermissionLostException();
+      rethrow;
+    }
     final keep = <int>{};
     for (final s in found) {
       // Skip ringtones, notifications and very short clips.
