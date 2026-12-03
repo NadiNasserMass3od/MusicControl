@@ -138,9 +138,10 @@ class AppDatabase extends _$AppDatabase {
   Future<void> applyHiddenFolders(Set<String> hiddenFolders) async {
     await customStatement('UPDATE songs SET hidden = 0 WHERE hidden = 1');
     for (final f in hiddenFolders) {
+      // The folder and everything under it.
       await customUpdate(
-        'UPDATE songs SET hidden = 1 WHERE folder = ?',
-        variables: [Variable<String>(f)],
+        "UPDATE songs SET hidden = 1 WHERE folder = ?1 OR folder LIKE ?2",
+        variables: [Variable<String>(f), Variable<String>('$f/%')],
         updates: {songs},
       );
     }

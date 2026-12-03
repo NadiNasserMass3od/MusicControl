@@ -349,7 +349,11 @@ class SectionHeading extends StatelessWidget {
 }
 
 typedef OpenDrill = void Function(String title, Widget body,
-    {VoidCallback? onPlayAll, int? count, List<Song>? songs, List<String>? crumbs});
+    {VoidCallback? onPlayAll,
+    int? count,
+    List<Song>? songs,
+    List<String>? crumbs,
+    String? folderPath});
 
 /// The folder, album, artist or playlist the user has open right now, so the
 /// search can default to it. Null when a plain list is showing.
@@ -360,6 +364,10 @@ class SearchScope {
 }
 
 final ValueNotifier<SearchScope?> searchScope = ValueNotifier<SearchScope?>(null);
+
+/// The folder in front of the user in the folders tab, so the hide-folders
+/// screen can list that level only. Null means the storage root.
+final ValueNotifier<String?> folderLevel = ValueNotifier<String?>(null);
 
 /// Adds every song in [songs] to favourites in one tap, then says how many
 /// were new. Used by the heart in the header of every folder or album.
@@ -379,13 +387,15 @@ Future<void> favoriteAll(BuildContext context, List<Song> songs) async {
 }
 
 class _Entry {
-  _Entry(this.title, this.body, this.play, this.count, this.songs, this.crumbs);
+  _Entry(this.title, this.body, this.play, this.count, this.songs, this.crumbs,
+      this.folderPath);
   final String title;
   final Widget body;
   final VoidCallback? play;
   final int? count;
   final List<Song>? songs;
   final List<String>? crumbs;
+  final String? folderPath;
   int get level => crumbs?.length ?? 1;
 }
 
@@ -393,9 +403,13 @@ class _Entry {
 /// level after level. The tab strip and mini player stay; the system back
 /// button goes up one level.
 class DrillHost extends StatefulWidget {
-  const DrillHost({super.key, required this.builder});
+  const DrillHost({super.key, required this.builder, this.folderAware = false});
 
   final Widget Function(BuildContext context, OpenDrill open) builder;
+
+  /// Only the folders tab publishes its level, so the hide-folders screen
+  /// always lists the folder the user is looking at.
+  final bool folderAware;
 
   @override
   State<DrillHost> createState() => _DrillHostState();
@@ -418,9 +432,17 @@ class _DrillHostState extends State<DrillHost> {
     int? count,
     List<Song>? songs,
     List<String>? crumbs,
+    String? folderPath,
   }) {
-    setState(() => _stack.add(_Entry(title, body, onPlayAll, count, songs, crumbs)));
+    setState(() =>
+        _stack.add(_Entry(title, body, onPlayAll, count, songs, crumbs, folderPath)));
     _scope();
+    _level();
+  }
+
+  void _level() {
+    if (!widget.folderAware) return;
+    folderLevel.value = _stack.isEmpty ? null : _stack.last.folderPath;
   }
 
   void _popTo(int level) {
@@ -430,6 +452,7 @@ class _DrillHostState extends State<DrillHost> {
       }
     });
     _scope();
+    _level();
   }
 
   void _pop() {
@@ -437,6 +460,7 @@ class _DrillHostState extends State<DrillHost> {
       if (_stack.isNotEmpty) _stack.removeLast();
     });
     _scope();
+    _level();
   }
 
   @override
@@ -444,6 +468,7 @@ class _DrillHostState extends State<DrillHost> {
     if (_stack.isNotEmpty) {
       Future.microtask(() {
         searchScope.value = null;
+        if (widget.folderAware) folderLevel.value = null;
       });
     }
     super.dispose();

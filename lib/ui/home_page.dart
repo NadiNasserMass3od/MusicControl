@@ -13,7 +13,7 @@ import 'library_tabs.dart';
 import 'playlists_tab.dart';
 import 'lyrics_tab.dart';
 import 'search_tab.dart';
-import 'widgets.dart' show searchScope;
+import 'widgets.dart' show searchScope, folderLevel;
 import 'settings_page.dart';
 import 'songs_tab.dart';
 import 'folders_settings_page.dart';
@@ -220,7 +220,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     onHideFolders: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         settings: RouteSettings(name: '/settings/folders'),
-                        builder: (_) => FoldersSettingsPage(),
+                        builder: (_) => FoldersSettingsPage(levelPath: folderLevel.value),
                       ),
                     ),
                   ),
@@ -375,6 +375,8 @@ class _TabMenu extends StatelessWidget {
               switch (v) {
                 case 'shuffle':
                   _shuffleAll(context);
+                case 'view':
+                  AppSettings.setFoldersTree(!AppSettings.foldersTree.value);
                 case 'hide':
                   onHideFolders();
                 case 'refresh':
@@ -390,6 +392,12 @@ class _TabMenu extends StatelessWidget {
               PopupMenuDivider(),
             ],
             if (key == 'folders') ...[
+              PopupMenuItem(
+                value: 'view',
+                child: Text(AppSettings.foldersTree.value
+                    ? tr('عرض مسطح')
+                    : tr('عرض شجرة')),
+              ),
               PopupMenuItem(value: 'hide', child: Text(tr('إخفاء المجلدات'))),
               PopupMenuDivider(),
             ],

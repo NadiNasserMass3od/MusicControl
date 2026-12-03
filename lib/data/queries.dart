@@ -198,6 +198,38 @@ extension AppQueries on AppDatabase {
         .toList();
   }
 
+  /// Every folder path in the library, hidden ones included.
+  Future<List<String>> folderPaths() async {
+    final rows = await customSelect(
+      "SELECT DISTINCT folder FROM songs WHERE folder <> ''",
+      readsFrom: {songs},
+    ).get();
+    return [for (final r in rows) r.read<String>('folder')];
+  }
+
+  /// The folders directly under [root], each with the song count of everything
+  /// below it. Hidden songs are counted too: this feeds the hide screen.
+  Future<List<FolderInfo>> foldersUnder(String root) async {
+    final prefix = root.endsWith('/') ? root : '$root/';
+    final rows = await customSelect(
+      'SELECT folder, COUNT(*) AS cnt FROM songs WHERE folder LIKE ?1 GROUP BY folder',
+      variables: [Variable<String>('$prefix%')],
+      readsFrom: {songs},
+    ).get();
+    final counts = <String, int>{};
+    for (final r in rows) {
+      final folder = r.read<String>('folder');
+      if (!folder.startsWith(prefix)) continue;
+      final rest = folder.substring(prefix.length);
+      if (rest.isEmpty) continue;
+      final path = '$prefix${rest.split('/').first}';
+      counts[path] = (counts[path] ?? 0) + r.read<int>('cnt');
+    }
+    final out = [for (final e in counts.entries) FolderInfo(e.key, e.value, false)];
+    out.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return out;
+  }
+
   /// Songs whose normalised title, artist, album or file name contains [q]
   /// anywhere (also inside a word).
   Future<List<int>> metaPhraseIds(String q) async {

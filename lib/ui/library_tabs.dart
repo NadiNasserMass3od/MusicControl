@@ -11,21 +11,25 @@ import 'widgets.dart';
 import 'songs_tab.dart';
 
 /// Top of the folder tree: the phone's storage root when the songs live there.
-String _treeRoot(List<Song> all) {
+String treeRootOfPaths(List<String> folders) {
   const std = '/storage/emulated/0';
-  if (all.isEmpty) return std;
-  if (all.every((s) => s.folder == std || s.folder.startsWith('$std/'))) return std;
-  var common = all.first.folder.split('/');
-  for (final s in all) {
-    final p = s.folder.split('/');
+  if (folders.isEmpty) return std;
+  if (folders.every((f) => f == std || f.startsWith('$std/'))) return std;
+  var common = folders.first.split('/');
+  for (final f in folders) {
+    final p = f.split('/');
     var i = 0;
     while (i < common.length && i < p.length && common[i] == p[i]) {
       i++;
     }
     common = common.sublist(0, i);
   }
-  return common.join('/');
+  final out = common.join('/');
+  return out.isEmpty ? std : out;
 }
+
+String treeRootOf(List<Song> all) =>
+    treeRootOfPaths([for (final s in all) s.folder]);
 
 List<String> _crumbsOf(String path) {
   var parts = path.split('/').where((p) => p.isNotEmpty).toList();
@@ -223,7 +227,7 @@ class FoldersTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DrillHost(builder: (context, open) => _build(context, open));
+    return DrillHost(folderAware: true, builder: (context, open) => _build(context, open));
   }
 
   Widget _build(BuildContext context, OpenDrill open) {
@@ -255,15 +259,6 @@ class FoldersTab extends StatelessWidget {
                 current: by,
                 onPick: AppSettings.setGroupSort,
                 actions: [
-                  ValueListenableBuilder<bool>(
-                    valueListenable: AppSettings.foldersTree,
-                    builder: (context, tree, _) => rowAction(
-                      context,
-                      tree ? Icons.view_list_rounded : Icons.account_tree_outlined,
-                      tree ? tr('عرض مسطح') : tr('عرض شجرة'),
-                      () => AppSettings.setFoldersTree(!tree),
-                    ),
-                  ),
                   rowAction(
                     context,
                     Icons.favorite_border_rounded,
@@ -284,7 +279,7 @@ class FoldersTab extends StatelessWidget {
                 child: ValueListenableBuilder<bool>(
                   valueListenable: AppSettings.foldersTree,
                   builder: (context, tree, _) => tree
-                      ? _FolderLevel(path: _treeRoot(snap.data ?? <Song>[]), all: snap.data ?? <Song>[], open: open)
+                      ? _FolderLevel(path: treeRootOf(snap.data ?? <Song>[]), all: snap.data ?? <Song>[], open: open)
                       : _GroupList(
                   groups: groups,
                   icon: Icons.folder_outlined,
@@ -300,6 +295,7 @@ class FoldersTab extends StatelessWidget {
                       count: desc.length,
                       songs: desc,
                       crumbs: _crumbsOf(g.path),
+                      folderPath: g.path,
                     );
                   },
                   open: open,
@@ -548,6 +544,7 @@ class _FolderLevel extends StatelessWidget {
                         count: subs[name]!.length,
                         songs: subs[name]!,
                         crumbs: _crumbsOf('$prefix$name'),
+                        folderPath: '$prefix$name',
                       ),
                     ),
                   ),
