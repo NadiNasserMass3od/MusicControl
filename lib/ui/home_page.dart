@@ -32,10 +32,14 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _init() async {
-    final ok = await _scanner.hasPermission();
-    if (!mounted) return;
-    setState(() => _allowed = ok);
-    if (ok) await _rescan();
+    try {
+      final ok = await _scanner.hasPermission();
+      if (!mounted) return;
+      setState(() => _allowed = ok);
+      if (ok) await _rescan();
+    } catch (e, s) {
+      reportFatal(e, s, 'الإذن والمسح');
+    }
   }
 
   Future<void> _ask() async {
@@ -49,6 +53,8 @@ class _HomePageState extends State<HomePage> {
     setState(() => _scanning = true);
     try {
       await _scanner.scan();
+    } catch (e, s) {
+      reportFatal(e, s, 'مسح المكتبة');
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
