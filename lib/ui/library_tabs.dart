@@ -47,7 +47,7 @@ class AlbumsTab extends StatelessWidget {
           'ألبوم غير معروف',
           (s) => s.artist.isEmpty ? 'فنان غير معروف' : s.artist,
         );
-        return _GroupList(groups: groups, artwork: true);
+        return _AlbumGrid(groups: groups);
       },
     );
   }
@@ -142,6 +142,79 @@ class GroupPage extends StatelessWidget {
         ],
       ),
       body: SongList(songs: songs),
+    );
+  }
+}
+
+/// Albums as big covers, two per row.
+class _AlbumGrid extends StatelessWidget {
+  const _AlbumGrid({required this.groups});
+
+  final List<_Group> groups;
+
+  @override
+  Widget build(BuildContext context) {
+    if (groups.isEmpty) return const Center(child: Text('مفيش حاجة لسه'));
+    final scheme = Theme.of(context).colorScheme;
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 16,
+        crossAxisSpacing: 16,
+        childAspectRatio: 0.78,
+      ),
+      itemCount: groups.length,
+      itemBuilder: (context, i) {
+        final g = groups[i];
+        return InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => GroupPage(title: g.name, songs: g.songs),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, c) => QueryArtworkWidget(
+                    id: g.songs.first.id,
+                    type: ArtworkType.AUDIO,
+                    size: 400,
+                    artworkWidth: c.maxWidth,
+                    artworkHeight: c.maxHeight,
+                    artworkFit: BoxFit.cover,
+                    artworkBorder: BorderRadius.circular(20),
+                    nullArtworkWidget: Container(
+                      width: c.maxWidth,
+                      height: c.maxHeight,
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Icon(Icons.album_rounded, size: 56, color: scheme.primary),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                g.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              Text(
+                '${g.songs.length} أغنية',
+                maxLines: 1,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

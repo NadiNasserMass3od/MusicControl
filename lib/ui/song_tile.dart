@@ -62,7 +62,7 @@ class SongTile extends StatelessWidget {
   Widget _noArt(BuildContext context) => Container(
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Icon(
           Icons.music_note_rounded,
@@ -77,17 +77,17 @@ class SongTile extends StatelessWidget {
       leading: ValueListenableBuilder<bool>(
         valueListenable: AppSettings.showArtwork,
         builder: (context, show, _) => SizedBox(
-        width: 48,
-        height: 48,
+        width: 56,
+        height: 56,
         child: !show
             ? _noArt(context)
             : QueryArtworkWidget(
           id: song.id,
           type: ArtworkType.AUDIO,
-          size: 100,
-          artworkWidth: 48,
-          artworkHeight: 48,
-          artworkBorder: BorderRadius.circular(12),
+          size: 200,
+          artworkWidth: 56,
+          artworkHeight: 56,
+          artworkBorder: BorderRadius.circular(14),
           nullArtworkWidget: _noArt(context),
         ),
       ),

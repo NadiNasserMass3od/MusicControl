@@ -38,6 +38,9 @@ class AppSettings {
   /// Show the mini player at the bottom.
   static final ValueNotifier<bool> showMiniPlayer = ValueNotifier<bool>(true);
 
+  /// 'light' (default), 'dark' or 'system'.
+  static final ValueNotifier<String> themeMode = ValueNotifier<String>('light');
+
   static Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();
@@ -46,6 +49,7 @@ class AppSettings {
       searchLyrics.value = p.getBool('searchLyrics') ?? true;
       showArtwork.value = p.getBool('showArtwork') ?? true;
       showMiniPlayer.value = p.getBool('showMiniPlayer') ?? true;
+      themeMode.value = p.getString('themeMode') ?? 'light';
     } catch (_) {
       // Defaults stay.
     }
@@ -72,6 +76,11 @@ class AppSettings {
   static Future<void> setSearchLyrics(bool v) async {
     searchLyrics.value = v;
     await _prefs?.setBool('searchLyrics', v);
+  }
+
+  static Future<void> setThemeMode(String v) async {
+    themeMode.value = v;
+    await _prefs?.setString('themeMode', v);
   }
 
   static Future<void> setShowArtwork(bool v) async {

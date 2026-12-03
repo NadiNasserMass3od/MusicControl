@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/messages.dart';
+import 'core/settings.dart';
 import 'ui/home_page.dart';
 
 class MusicControlApp extends StatelessWidget {
@@ -9,6 +10,13 @@ class MusicControlApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<String>(
+      valueListenable: AppSettings.themeMode,
+      builder: (context, mode, _) => _app(mode),
+    );
+  }
+
+  Widget _app(String mode) {
     return MaterialApp(
       title: 'مشغل الموسيقى',
       debugShowCheckedModeBanner: false,
@@ -20,21 +28,33 @@ class MusicControlApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      theme: _theme(),
+      theme: _theme(Brightness.light),
+      darkTheme: _theme(Brightness.dark),
+      themeMode: switch (mode) {
+        'dark' => ThemeMode.dark,
+        'system' => ThemeMode.system,
+        _ => ThemeMode.light,
+      },
       home: const HomePage(),
     );
   }
 
-  ThemeData _theme() {
-    const seed = Color(0xFF54E0B2);
-    final scheme = ColorScheme.fromSeed(
-      seedColor: seed,
-      brightness: Brightness.dark,
-    ).copyWith(
-      surface: const Color(0xFF0E1412),
-      surfaceContainer: const Color(0xFF161E1B),
-      surfaceContainerHigh: const Color(0xFF1D2723),
-    );
+  ThemeData _theme(Brightness b) {
+    final dark = b == Brightness.dark;
+    const seed = Color(0xFF1E88E5);
+    final base = ColorScheme.fromSeed(seedColor: seed, brightness: b);
+    final scheme = dark
+        ? base.copyWith(
+            surface: const Color(0xFF0E1412),
+            surfaceContainer: const Color(0xFF161E1B),
+            surfaceContainerHigh: const Color(0xFF1D2723),
+          )
+        : base.copyWith(
+            surface: const Color(0xFFFFFFFF),
+            surfaceContainer: const Color(0xFFF3F4F6),
+            surfaceContainerHigh: const Color(0xFFE9ECF0),
+            primary: const Color(0xFF1565C0),
+          );
     return ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
@@ -44,10 +64,10 @@ class MusicControlApp extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: const TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
-          color: Colors.white,
+        titleTextStyle: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+          color: scheme.onSurface,
         ),
       ),
       tabBarTheme: TabBarThemeData(
@@ -70,6 +90,15 @@ class MusicControlApp extends StatelessWidget {
           borderSide: BorderSide.none,
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: scheme.primary.withValues(alpha: 0.14),
+        height: 68,
+        labelTextStyle: WidgetStatePropertyAll(
+          TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onSurface),
+        ),
       ),
       listTileTheme: const ListTileThemeData(
         contentPadding: EdgeInsets.symmetric(horizontal: 16),

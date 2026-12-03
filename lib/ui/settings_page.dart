@@ -48,6 +48,21 @@ class SettingsPage extends StatelessWidget {
           const _Header('الشكل'),
           _Group(
             children: [
+              ValueListenableBuilder<String>(
+                valueListenable: AppSettings.themeMode,
+                builder: (context, v, _) => Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'light', label: Text('فاتح')),
+                      ButtonSegment(value: 'dark', label: Text('داكن')),
+                      ButtonSegment(value: 'system', label: Text('زي الموبايل')),
+                    ],
+                    selected: {v},
+                    onSelectionChanged: (s) => AppSettings.setThemeMode(s.first),
+                  ),
+                ),
+              ),
               ValueListenableBuilder<bool>(
                 valueListenable: AppSettings.showArtwork,
                 builder: (context, v, _) => SwitchListTile(

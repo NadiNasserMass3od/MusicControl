@@ -132,7 +132,7 @@ class _SearchTabState extends State<SearchTab> {
                     }
                     return ListView.builder(
                       itemCount: hits.songs.length,
-                      itemExtent: 64,
+                      itemExtent: 72,
                       itemBuilder: (context, i) => SongTile(
                         song: hits.songs[i],
                         trailingText: hits.lyricOnly.contains(hits.songs[i].id)

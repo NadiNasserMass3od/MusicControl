@@ -23,7 +23,7 @@ class SongList extends StatelessWidget {
     if (songs.isEmpty) return Center(child: Text(emptyText));
     return ListView.builder(
       itemCount: songs.length,
-      itemExtent: 64,
+      itemExtent: 72,
       itemBuilder: (context, i) => SongTile(
         song: songs[i],
         onTap: () => playFrom(context, songs, i),
@@ -81,7 +81,7 @@ class MostPlayedTab extends StatelessWidget {
         final songs = rows.map((r) => r.song).toList();
         return ListView.builder(
           itemCount: rows.length,
-          itemExtent: 64,
+          itemExtent: 72,
           itemBuilder: (context, i) => SongTile(
             song: rows[i].song,
             trailingText: '${rows[i].count} مرة',

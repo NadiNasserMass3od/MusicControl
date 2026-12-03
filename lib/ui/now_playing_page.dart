@@ -2,6 +2,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 
 import 'package:just_audio/just_audio.dart' show LoopMode;
+import 'package:on_audio_query_pluse/on_audio_query.dart';
 
 import '../data/queries.dart';
 import '../main.dart';
@@ -57,7 +58,7 @@ class NowPlayingPage extends StatelessWidget {
             child: Column(
               children: [
                 const Spacer(),
-                const Icon(Icons.album_rounded, size: 160),
+                _BigArt(songId: item.extras?['songId']),
                 const Spacer(),
                 Text(
                   item.title,
@@ -199,6 +200,45 @@ class _Controls extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Large cover on the now-playing screen.
+class _BigArt extends StatelessWidget {
+  const _BigArt({required this.songId});
+
+  final Object? songId;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final width = MediaQuery.of(context).size.width - 48;
+    final side = width > 380 ? 380.0 : width;
+    final placeholder = Container(
+      width: side,
+      height: side,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(32),
+      ),
+      child: Icon(Icons.music_note_rounded, size: side / 3, color: scheme.primary),
+    );
+    if (songId is! int) return placeholder;
+    return SizedBox(
+      width: side,
+      height: side,
+      child: QueryArtworkWidget(
+        id: songId as int,
+        type: ArtworkType.AUDIO,
+        size: 1000,
+        quality: 100,
+        artworkWidth: side,
+        artworkHeight: side,
+        artworkFit: BoxFit.cover,
+        artworkBorder: BorderRadius.circular(32),
+        nullArtworkWidget: placeholder,
+      ),
     );
   }
 }
