@@ -16,6 +16,7 @@ import 'song_picker_page.dart';
 import 'song_tile.dart' show withAudio, showMessage, formatDuration;
 import 'lyrics_page.dart';
 import 'queue_page.dart';
+import 'trim_page.dart';
 
 String _fmt(Duration d) {
   final m = d.inMinutes;
@@ -48,6 +49,14 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     if (song == null || !mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => LyricsPage(song: song)),
+    );
+  }
+
+  Future<void> _trim() async {
+    final song = await _current();
+    if (song == null || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => TrimPage(song: song)),
     );
   }
 
@@ -156,6 +165,8 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
         _group(album: false);
       case 'lyrics':
         _openLyrics();
+      case 'trim':
+        _trim();
       case 'sleep':
         _sleep();
       case 'next':
@@ -224,6 +235,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                               PopupMenuItem(value: 'album', child: Text(tr('الألبوم'))),
                               PopupMenuItem(value: 'artist', child: Text(tr('الفنان'))),
                               PopupMenuItem(value: 'lyrics', child: Text(tr('الكلمات'))),
+                              PopupMenuItem(value: 'trim', child: Text(tr('قص ونغمة'))),
                               PopupMenuItem(value: 'next', child: Text(tr('شغّل أغنية بعد دي'))),
                               PopupMenuItem(value: 'sleep', child: Text(tr('مؤقت النوم'))),
                               PopupMenuItem(value: 'settings', child: Text(tr('الإعدادات'))),

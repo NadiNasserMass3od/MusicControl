@@ -2,6 +2,24 @@ import 'settings.dart';
 
 /// Arabic is the app's own text; English is looked up here.
 const Map<String, String> _en = {
+  'قص ونغمة': 'Trim and ringtone',
+  'قص': 'Trim',
+  'بحلل الصوت...': 'Analysing audio...',
+  'البداية': 'Start',
+  'النهاية': 'End',
+  'سماع المقطع': 'Preview',
+  'نغمة رنين': 'Ringtone',
+  'منبه': 'Alarm',
+  'إشعار': 'Notification',
+  'اسم المقطع': 'Clip name',
+  'حفظ وتعيين': 'Save and set',
+  'المقطع قصير جداً': 'The clip is too short',
+  'اتحفظ المقطع في مجلد الأصوات بتاع الموبايل': 'Clip saved to the phone sounds folder',
+  'اتحفظ واتضبط كصوت للموبايل': 'Saved and set as the phone sound',
+  'اتحفظ المقطع. فعّل "تعديل إعدادات النظام" للتطبيق وارجع اضغط "حفظ وتعيين" تاني': 'Clip saved. Allow "Modify system settings" for the app, come back and tap "Save and set" again',
+  'تعذر قراءة الملف: ': 'Could not read the file: ',
+  'تعذر القص: ': 'Could not trim: ',
+  'المدة: ': 'Length: ',
   'اللغة': 'Language',
   'حصل خطأ': 'Something went wrong',
   'صوّر الشاشة دي أو انسخ النص وابعته.': 'Take a screenshot of this or copy the text and send it.',
@@ -172,6 +190,9 @@ const Map<String, String> _en = {
 
 /// Pieces of sentences that contain numbers or names.
 const Map<String, String> _frag = {
+  'المدة: ': 'Length: ',
+  'تعذر القص: ': 'Could not trim: ',
+  'تعذر قراءة الملف: ': 'Could not read the file: ',
   ' أغنية لـ ': ' songs to ',
   ' أغنية': ' songs',
   ' ألبوم': ' albums',

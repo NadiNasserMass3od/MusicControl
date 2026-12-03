@@ -1,10 +1,60 @@
 package com.nadi.music_control
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 import com.ryanheise.audioservice.AudioServiceActivity
 import java.io.File
 
 class MainActivity : AudioServiceActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "music_control/audio_tools")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "canWrite" -> result.success(Settings.System.canWrite(this))
+                    "openWriteSettings" -> {
+                        val i = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + packageName))
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(i)
+                        result.success(true)
+                    }
+                    "waveform" -> work(result) {
+                        AudioTools.waveform(call.argument<String>("path")!!, call.argument<Int>("bars")!!)
+                    }
+                    "trim" -> work(result) {
+                        AudioTools.trim(
+                            this,
+                            call.argument<String>("path")!!,
+                            (call.argument<Number>("startMs")!!).toLong(),
+                            (call.argument<Number>("endMs")!!).toLong(),
+                            call.argument<String>("name")!!,
+                            call.argument<String>("kind")!!,
+                        )
+                    }
+                    "setDefault" -> work(result) {
+                        AudioTools.setDefault(this, call.argument<String>("uri")!!, call.argument<String>("kind")!!)
+                        true
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun work(result: MethodChannel.Result, block: () -> Any?) {
+        Thread {
+            try {
+                val v = block()
+                runOnUiThread { result.success(v) }
+            } catch (t: Throwable) {
+                runOnUiThread { result.error("audio_tools", t.toString(), null) }
+            }
+        }.start()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installCrashLogger()
         super.onCreate(savedInstanceState)
