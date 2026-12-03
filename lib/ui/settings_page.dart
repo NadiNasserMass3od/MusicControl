@@ -107,7 +107,7 @@ class _SettingsPageState extends State<SettingsPage> {
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
-          SectionHeading('التشغيل'),
+          SectionHeading(tr('التشغيل')),
           SettingsCard(
             children: [
               ValueListenableBuilder<DateTime?>(
@@ -129,7 +129,7 @@ class _SettingsPageState extends State<SettingsPage> {
               _SkipSilenceTile(),
             ],
           ),
-          SectionHeading('الأقسام والبحث'),
+          SectionHeading(tr('الأقسام والبحث')),
           SettingsCard(
             children: [
               ValueListenableBuilder<List<String>>(
@@ -162,7 +162,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-          SectionHeading('عام'),
+          SectionHeading(tr('عام')),
           SettingsCard(
             children: [
               ValueListenableBuilder<String>(
@@ -199,7 +199,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
             ],
           ),
-          SectionHeading('الخصوصية'),
+          SectionHeading(tr('الخصوصية')),
           SettingsCard(
             children: [
               ListTile(
@@ -275,7 +275,7 @@ class _SpeedTileState extends State<_SpeedTile> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('سرعة التشغيل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          Text(tr('سرعة التشغيل'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           Center(
             child: Text(
               '${_v.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '')}x',

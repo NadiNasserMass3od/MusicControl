@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:audio_service/audio_service.dart';
 
@@ -9,6 +10,7 @@ import 'app.dart';
 import 'audio/audio_handler.dart';
 import 'data/database.dart';
 import 'core/breadcrumb.dart';
+import 'core/i18n.dart';
 import 'core/settings.dart';
 import 'ui/error_screen.dart';
 
@@ -27,7 +29,7 @@ Future<void>? _audioInit;
 Future<void> ensureAudio() {
   return _audioInit ??= _initAudio().catchError((Object e, StackTrace s) {
     _audioInit = null;
-    audioError.value = 'تعذر تشغيل خدمة الصوت: $e';
+    audioError.value = tr('تعذر تشغيل خدمة الصوت: $e');
     throw e;
   });
 }
@@ -36,9 +38,9 @@ Future<void> _initAudio() async {
   Breadcrumb.mark('audio-init-begin');
   audioHandler = await AudioService.init(
     builder: () => MusicHandler(db),
-    config: const AudioServiceConfig(
+    config: AudioServiceConfig(
       androidNotificationChannelId: 'com.nadi.music_control.audio',
-      androidNotificationChannelName: 'تشغيل الموسيقى',
+      androidNotificationChannelName: tr('تشغيل الموسيقى'),
       androidNotificationIcon: 'drawable/ic_stat_music',
       androidNotificationOngoing: false,
       androidStopForegroundOnPause: false,
@@ -57,7 +59,7 @@ void reportFatal(Object error, StackTrace? stack, [String where = '']) {
   if (_showingError) return;
   _showingError = true;
   final text = StringBuffer();
-  if (where.isNotEmpty) text.writeln('المرحلة: $where');
+  if (where.isNotEmpty) text.writeln(tr('المرحلة: $where'));
   text.writeln(error);
   text.writeln();
   text.writeln(stack ?? StackTrace.current);
@@ -67,6 +69,10 @@ void reportFatal(Object error, StackTrace? stack, [String where = '']) {
 Future<void> main() async {
   await runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    // Portrait everywhere: the phone must not rotate the app.
+    await SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.portraitUp,
+    ]);
     await Breadcrumb.init();
     Breadcrumb.mark('start');
     FlutterError.onError = (d) => reportFatal(d.exception, d.stack, 'Flutter');
@@ -82,7 +88,7 @@ Future<void> main() async {
       await db.searchSongIds('"a"*');
       Breadcrumb.mark('db-open');
     } catch (e, s) {
-      reportFatal(e, s, 'فتح قاعدة البيانات');
+      reportFatal(e, s, tr('فتح قاعدة البيانات'));
       return;
     }
     await AppSettings.load();

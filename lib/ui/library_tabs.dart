@@ -267,14 +267,8 @@ class FoldersTab extends StatelessWidget {
                   rowAction(
                     context,
                     Icons.favorite_border_rounded,
-                    tr('المفضلة'),
-                    () {
-                      final all = [for (final g in groups) ...g.songs];
-                      final favs = AppSettings.favorites.value;
-                      final list = all.where((x) => favs.contains(x.id)).toList();
-                      open(tr('المفضلة'), SongList(songs: list),
-                          onPlayAll: () => playFrom(context, list, 0), count: list.length, songs: list);
-                    },
+                    tr('إضافة كل الأغاني للمفضلة'),
+                    () => favoriteAll(context, [for (final g in groups) ...g.songs]),
                   ),
                   rowAction(
                     context,
@@ -506,11 +500,7 @@ class _FolderLevel extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return ValueListenableBuilder<String>(
       valueListenable: AppSettings.songSort,
-      builder: (context, by, _) => ValueListenableBuilder<bool>(
-        valueListenable: drillFavOnly,
-        builder: (context, fav, _) => ValueListenableBuilder<Set<int>>(
-          valueListenable: AppSettings.favorites,
-          builder: (context, favs, _) {
+      builder: (context, by, _) {
             final subs = <String, List<Song>>{};
             final direct = <Song>[];
             final prefix = '$path/';
@@ -524,10 +514,7 @@ class _FolderLevel extends StatelessWidget {
               }
             }
             final names = subs.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-            final shown = SongsTab.sorted(
-              fav ? direct.where((x) => favs.contains(x.id)).toList() : direct,
-              by,
-            );
+            final shown = SongsTab.sorted(direct, by);
             if (names.isEmpty && shown.isEmpty) {
               return Center(child: Text(tr('مفيش حاجة هنا')));
             }
@@ -568,9 +555,7 @@ class _FolderLevel extends StatelessWidget {
                   SongTile(song: shown[i], onTap: () => playFrom(context, shown, i)),
               ],
             );
-          },
-        ),
-      ),
+      },
     );
   }
 

@@ -22,7 +22,7 @@ void showMessage(BuildContext context, String text) {
   if (!context.mounted) return;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(SnackBar(content: Text(tr(text))));
 }
 
 /// Runs [action] once the audio service is up. Shows a message on failure.
@@ -125,10 +125,10 @@ class SongTile extends StatelessWidget {
           PopupMenuButton<String>(
             onSelected: (v) => _onMenu(context, v),
             itemBuilder: (_) => [
-              PopupMenuItem(value: 'next', child: Text('تشغيل بعد الأغنية الحالية')),
-              PopupMenuItem(value: 'queue', child: Text('إضافة لقائمة الانتظار')),
-              PopupMenuItem(value: 'playlist', child: Text('إضافة لقائمة تشغيل')),
-              PopupMenuItem(value: 'lyrics', child: Text('الكلمات')),
+              PopupMenuItem(value: 'next', child: Text(tr('تشغيل بعد الأغنية الحالية'))),
+              PopupMenuItem(value: 'queue', child: Text(tr('إضافة لقائمة الانتظار'))),
+              PopupMenuItem(value: 'playlist', child: Text(tr('إضافة لقائمة تشغيل'))),
+              PopupMenuItem(value: 'lyrics', child: Text(tr('الكلمات'))),
               PopupMenuItem(
                 value: 'fav',
                 child: Text(AppSettings.favorites.value.contains(song.id)
@@ -136,7 +136,7 @@ class SongTile extends StatelessWidget {
                     : tr('إضافة للمفضلة')),
               ),
               if (onRemove != null)
-                PopupMenuItem(value: 'remove', child: Text('إزالة من القائمة')),
+                PopupMenuItem(value: 'remove', child: Text(tr('إزالة من القائمة'))),
             ],
           ),
         ],

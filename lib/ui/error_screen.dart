@@ -25,7 +25,7 @@ class ErrorApp extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('صوّر الشاشة دي أو انسخ النص وابعته.'),
+                Text(tr('صوّر الشاشة دي أو انسخ النص وابعته.')),
                 SizedBox(height: 8),
                 Builder(
                   builder: (context) => FilledButton.icon(
@@ -35,7 +35,7 @@ class ErrorApp extends StatelessWidget {
                       await Clipboard.setData(ClipboardData(text: details));
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('تم النسخ')),
+                          SnackBar(content: Text(tr('تم النسخ'))),
                         );
                       }
                     },

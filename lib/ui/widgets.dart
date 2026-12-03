@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/database.dart' show Song;
 import '../core/i18n.dart';
 import '../core/settings.dart';
-import 'song_tile.dart' show playFrom;
+import 'song_tile.dart' show playFrom, showMessage;
 import 'songs_tab.dart' show SongList, SongsTab;
 
 /// Spacing and type scale used everywhere, so screens line up.
@@ -361,8 +361,22 @@ class SearchScope {
 
 final ValueNotifier<SearchScope?> searchScope = ValueNotifier<SearchScope?>(null);
 
-/// True while the open folder/album list shows favourites only.
-final ValueNotifier<bool> drillFavOnly = ValueNotifier<bool>(false);
+/// Adds every song in [songs] to favourites in one tap, then says how many
+/// were new. Used by the heart in the header of every folder or album.
+Future<void> favoriteAll(BuildContext context, List<Song> songs) async {
+  if (songs.isEmpty) {
+    showMessage(context, tr('مفيش أغاني هنا'));
+    return;
+  }
+  final added = await AppSettings.addFavorites([for (final s in songs) s.id]);
+  if (!context.mounted) return;
+  showMessage(
+    context,
+    added == 0
+        ? tr('كل الأغاني دي في المفضلة خلاص')
+        : tr('اتضافت $added أغنية للمفضلة'),
+  );
+}
 
 class _Entry {
   _Entry(this.title, this.body, this.play, this.count, this.songs, this.crumbs);
@@ -405,13 +419,11 @@ class _DrillHostState extends State<DrillHost> {
     List<Song>? songs,
     List<String>? crumbs,
   }) {
-    drillFavOnly.value = false;
     setState(() => _stack.add(_Entry(title, body, onPlayAll, count, songs, crumbs)));
     _scope();
   }
 
   void _popTo(int level) {
-    drillFavOnly.value = false;
     setState(() {
       while (_stack.isNotEmpty && _stack.last.level > level) {
         _stack.removeLast();
@@ -421,7 +433,6 @@ class _DrillHostState extends State<DrillHost> {
   }
 
   void _pop() {
-    drillFavOnly.value = false;
     setState(() {
       if (_stack.isNotEmpty) _stack.removeLast();
     });
@@ -433,7 +444,6 @@ class _DrillHostState extends State<DrillHost> {
     if (_stack.isNotEmpty) {
       Future.microtask(() {
         searchScope.value = null;
-        drillFavOnly.value = false;
       });
     }
     super.dispose();
@@ -444,16 +454,7 @@ class _DrillHostState extends State<DrillHost> {
     if (top.crumbs != null || songs == null) return top.body;
     return ValueListenableBuilder<String>(
       valueListenable: AppSettings.songSort,
-      builder: (context, by, _) => ValueListenableBuilder<bool>(
-        valueListenable: drillFavOnly,
-        builder: (context, fav, _) => ValueListenableBuilder<Set<int>>(
-          valueListenable: AppSettings.favorites,
-          builder: (context, favs, _) {
-            final shown = fav ? songs.where((x) => favs.contains(x.id)).toList() : songs;
-            return SongList(songs: SongsTab.sorted(shown, by));
-          },
-        ),
-      ),
+      builder: (context, by, _) => SongList(songs: SongsTab.sorted(songs, by)),
     );
   }
 
@@ -462,30 +463,26 @@ class _DrillHostState extends State<DrillHost> {
     if (songs == null) return const SizedBox.shrink();
     return ValueListenableBuilder<String>(
       valueListenable: AppSettings.songSort,
-      builder: (context, by, _) => ValueListenableBuilder<bool>(
-        valueListenable: drillFavOnly,
-        builder: (context, fav, _) => SortRow(
-          label: tr(songSortOptions[by] ?? ''),
-          countText: '',
-          options: songSortOptions,
-          current: by,
-          onPick: AppSettings.setSongSort,
-          actions: [
-            rowAction(
-              context,
-              fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-              tr('المفضلة'),
-              () => drillFavOnly.value = !fav,
-              on: fav,
-            ),
-            rowAction(
-              context,
-              Icons.shuffle_rounded,
-              tr('تشغيل عشوائي'),
-              songs.isEmpty ? null : () => playFrom(context, [...songs]..shuffle(), 0),
-            ),
-          ],
-        ),
+      builder: (context, by, _) => SortRow(
+        label: tr(songSortOptions[by] ?? ''),
+        countText: '',
+        options: songSortOptions,
+        current: by,
+        onPick: AppSettings.setSongSort,
+        actions: [
+          rowAction(
+            context,
+            Icons.favorite_border_rounded,
+            tr('إضافة كل الأغاني للمفضلة'),
+            songs.isEmpty ? null : () => favoriteAll(context, songs),
+          ),
+          rowAction(
+            context,
+            Icons.shuffle_rounded,
+            tr('تشغيل عشوائي'),
+            songs.isEmpty ? null : () => playFrom(context, [...songs]..shuffle(), 0),
+          ),
+        ],
       ),
     );
   }

@@ -102,7 +102,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       setState(() => _allowed = ok);
       if (ok) unawaited(_rescan());
     } catch (e, s) {
-      reportFatal(e, s, 'فحص الإذن');
+      reportFatal(e, s, tr('فحص الإذن'));
     }
   }
 
@@ -114,7 +114,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await _scanner.requestPermission();
     } catch (e, s) {
       _requesting = false;
-      reportFatal(e, s, 'طلب الإذن');
+      reportFatal(e, s, tr('طلب الإذن'));
       return;
     }
     _requesting = false;
@@ -129,7 +129,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       });
       if (ok) unawaited(_rescan());
     } catch (e, s) {
-      reportFatal(e, s, 'فحص الإذن');
+      reportFatal(e, s, tr('فحص الإذن'));
     }
   }
 
@@ -143,7 +143,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       // Permission was taken away: go back to the permission screen.
       if (mounted) setState(() => _allowed = false);
     } catch (e, s) {
-      reportFatal(e, s, 'مسح المكتبة');
+      reportFatal(e, s, tr('مسح المكتبة'));
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
@@ -213,25 +213,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     icon: Icon(Icons.search_outlined),
                     onPressed: _openSearch,
                   ),
-                  if (_scanning)
-                    Padding(
-                      padding: EdgeInsets.all(14),
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
                   _TabMenu(
                     tabs: tabs,
                     onRefresh: _rescan,
                     onSettings: _openSettings,
-                    onTabs: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        settings: RouteSettings(name: '/settings/tabs'),
-                        builder: (_) => TabsSettingsPage(),
-                      ),
-                    ),
                     onHideFolders: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         settings: RouteSettings(name: '/settings/folders'),
@@ -295,6 +280,8 @@ class _NoticesState extends State<_Notices> {
   @override
   Widget build(BuildContext context) {
     final prev = Breadcrumb.unfinishedStep;
+    final crash = Breadcrumb.previousCrash;
+    final step = [if (prev != null) prev, if (crash != null) crash].join('\n\n');
     return Column(
       children: [
         ValueListenableBuilder<String?>(
@@ -314,8 +301,7 @@ class _NoticesState extends State<_Notices> {
         if ((prev != null || Breadcrumb.previousCrash != null) && !_hidePrevious)
           MaterialBanner(
             content: SelectableText(
-              tr('المرة اللي فاتت التطبيق اتقفل بعد الخطوة: ') +
-                  '$prev${Breadcrumb.previousCrash == null ? '' : '\n\n${Breadcrumb.previousCrash}'}',
+              tr('المرة اللي فاتت التطبيق اتقفل بعد الخطوة: $step'),
             ),
             actions: [
               TextButton(
@@ -336,14 +322,12 @@ class _TabMenu extends StatelessWidget {
     required this.tabs,
     required this.onRefresh,
     required this.onSettings,
-    required this.onTabs,
     required this.onHideFolders,
   });
 
   final List<TabDef> tabs;
   final VoidCallback onRefresh;
   final VoidCallback onSettings;
-  final VoidCallback onTabs;
   final VoidCallback onHideFolders;
 
   PopupMenuEntry<String> _heading(String t) => PopupMenuItem<String>(
@@ -395,8 +379,6 @@ class _TabMenu extends StatelessWidget {
                   onHideFolders();
                 case 'refresh':
                   onRefresh();
-                case 'tabs':
-                  onTabs();
                 case 'settings':
                   onSettings();
               }
@@ -412,7 +394,6 @@ class _TabMenu extends StatelessWidget {
               PopupMenuDivider(),
             ],
             PopupMenuItem(value: 'refresh', child: Text(tr('تحديث المكتبة'))),
-            PopupMenuItem(value: 'tabs', child: Text(tr('ترتيب الأقسام'))),
             PopupMenuItem(value: 'settings', child: Text(tr('الإعدادات'))),
           ],
         );

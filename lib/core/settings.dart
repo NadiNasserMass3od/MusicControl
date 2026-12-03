@@ -152,16 +152,33 @@ class AppSettings {
     await _prefs?.setStringList('favorites', next.map((e) => '$e').toList());
   }
 
+  /// Adds [ids] to favourites. Returns how many were not there before.
+  static Future<int> addFavorites(Iterable<int> ids) async {
+    final next = {...favorites.value};
+    var added = 0;
+    for (final id in ids) {
+      if (next.add(id)) added++;
+    }
+    if (added == 0) return 0;
+    favorites.value = next;
+    await _prefs?.setStringList('favorites', next.map((e) => '$e').toList());
+    return added;
+  }
+
   static Future<void> setLyricsFontSize(double v) async {
     lyricsFontSize.value = v.clamp(14.0, 44.0);
     await _prefs?.setDouble('lyricsFontSize', lyricsFontSize.value);
   }
 
+  /// Moves a visible tab. The list in settings has no search tab, so the
+  /// indices are the visible ones, not the stored ones.
   static Future<void> moveTab(int oldIndex, int newIndex) async {
-    final next = [...tabOrder.value];
+    final next = orderedTabs.map((t) => t.key).toList();
+    if (oldIndex < 0 || oldIndex >= next.length) return;
     if (newIndex > oldIndex) newIndex -= 1;
     final k = next.removeAt(oldIndex);
-    next.insert(newIndex, k);
+    next.insert(newIndex.clamp(0, next.length), k);
+    if (tabOrder.value.contains('search')) next.add('search');
     tabOrder.value = next;
     await _prefs?.setStringList('tabOrder', next);
   }
@@ -169,8 +186,9 @@ class AppSettings {
   static Future<void> setTabHidden(String key, bool hidden) async {
     final next = {...hiddenTabs.value};
     if (hidden) {
-      // At least one tab must stay.
-      if (next.length >= allTabs.length - 1) return;
+      // At least one tab must stay visible.
+      final left = orderedTabs.where((t) => !next.contains(t.key)).length;
+      if (left <= 1) return;
       next.add(key);
     } else {
       next.remove(key);

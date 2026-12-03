@@ -176,7 +176,7 @@ const Map<String, String> _en = {
   'لسه مفيش أغاني اتسمعت. الأغنية بتتحسب بعد ما تسمع 30 ثانية منها.': 'Nothing played yet. A song counts after you listen to 30 seconds of it.',
   'لسه مفيش أغاني مفضلة. اضغط على القلب في شاشة التشغيل.': 'No favorites yet. Tap the heart on the player screen.',
   'رجوع': 'Back',
-  'تشغيل الموسيقى': 'Starting playback',
+  'تشغيل الموسيقى': 'Music playback',
   'مفيش اتصال بالإنترنت': 'No internet connection',
   'رد الخدمة مش مفهوم': 'The service reply was not understood',
   'الأغنية دي موسيقى بدون كلمات': 'This song is instrumental, no lyrics',
@@ -193,6 +193,14 @@ const Map<String, String> _en = {
   'التطبيق محتاج إذن قراءة الأغاني اللي على موبايلك عشان يعرضها. أندرويد هيسأل عن "الموسيقى والصوت" وعن "الصور والفيديو" كمان، ': 'The app needs permission to read the songs on your phone to show them. Android will ask about "Music and audio" and also "Photos and videos", ',
   'التطبيق محتاج إذن قراءة الأغاني اللي على موبايلك عشان يعرضها. أندرويد هيسأل عن "الموسيقى والصوت" وعن "الصور والفيديو" كمان، اسمح بالاتنين (التطبيق مش بيقرا صورك، ده شرط من مكتبة قراءة الأغاني).': 'The app needs permission to read the songs on your phone to show them. Android will ask about "Music and audio" and also "Photos and videos", allow both (the app does not read your photos, it is required by the song reading library).',
   'مفيش كلمات محفوظة للأغنية دي. اضغط "جلب من الإنترنت" تحت، أو اكتبها بنفسك. هتتحفظ على موبايلك وتشتغل من غير نت.': 'No saved lyrics for this song. Tap "Fetch online" below, or write them yourself. They are saved on your phone and work offline.',
+  'فحص الإذن': 'Checking permission',
+  'طلب الإذن': 'Requesting permission',
+  'مسح المكتبة': 'Scanning the library',
+  'فتح قاعدة البيانات': 'Opening the database',
+  'إضافة كل الأغاني للمفضلة': 'Add all songs to favorites',
+  'مفيش أغاني هنا': 'No songs here',
+  'كل الأغاني دي في المفضلة خلاص': 'All of these are already in favorites',
+  'الخدمة مشغولة، جرب بعد شوية': 'The service is busy, try again in a moment',
 };
 
 /// Pieces of sentences that contain numbers or names.
@@ -219,7 +227,7 @@ const Map<String, String> _frag = {
   'الأغنية موجودة في ': 'The song is already in ',
   'بعد ': 'In ',
   ' دقيقة': ' minutes',
-  'الموسيقى هتقف In ': 'Music will stop in ',
+  'الموسيقى هتقف بعد ': 'Music will stop in ',
   'حذف "': 'Delete "',
   '"؟': '"?',
   'يقف الساعة ': 'Stops at ',
@@ -229,7 +237,6 @@ const Map<String, String> _frag = {
   'تعذر التنفيذ: ': 'Failed: ',
   'خطأ في البحث: ': 'Search error: ',
   'الخدمة رجعت خطأ': 'The service returned an error',
-  'الخدمة مشغولة، جرب In ': 'The service is busy, try again in ',
   'الخدمة مشغولة، جرب بعد ': 'The service is busy, try again in ',
   ' ثانية': ' seconds',
   'تعذر تشغيل خدمة الصوت: ': 'Could not start the audio service: ',
@@ -237,6 +244,12 @@ const Map<String, String> _frag = {
   'ملف الأغنية مش موجود: ': 'Song file not found: ',
   'تعذر التشغيل: ': 'Could not play: ',
   'خطأ في التشغيل: ': 'Playback error: ',
+  'الخدمة رجعت خطأ (': 'The service returned an error (',
+  'استرجاع آخر قائمة': 'Restoring the last queue',
+  'تحميل الأغنية': 'Loading the song',
+  'تعطلت خطوة "': 'Step "',
+  '" أكتر من ': '" took more than ',
+  ' للمفضلة': ' to favorites',
 };
 
 List<MapEntry<String, String>>? _fragSorted;
