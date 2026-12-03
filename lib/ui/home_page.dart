@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/library_scanner.dart';
 import '../main.dart';
+import 'mini_player.dart';
 import 'songs_tab.dart';
 
 class HomePage extends StatefulWidget {
@@ -13,7 +14,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final LibraryScanner _scanner = LibraryScanner(db);
-  bool? _allowed;
+  bool? _allowed = true;
   bool _scanning = false;
   bool _askedBefore = false;
   bool _blocked = false;
@@ -162,6 +163,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             tabs: [for (final t in _tabs) Tab(text: t)],
           ),
         ),
+        bottomNavigationBar: const MiniPlayer(),
         body: TabBarView(
           children: [
             const SongsTab(),

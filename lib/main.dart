@@ -3,11 +3,15 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
 
+import 'package:audio_service/audio_service.dart';
+
 import 'app.dart';
+import 'audio/audio_handler.dart';
 import 'data/database.dart';
 import 'ui/error_screen.dart';
 
 late final AppDatabase db;
+late final MusicHandler audioHandler;
 
 bool _showingError = false;
 
@@ -39,6 +43,21 @@ Future<void> main() async {
       await db.searchSongIds('"a"*');
     } catch (e, s) {
       reportFatal(e, s, 'فتح قاعدة البيانات');
+      return;
+    }
+    try {
+      audioHandler = await AudioService.init(
+        builder: () => MusicHandler(),
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'com.nadi.music_control.audio',
+          androidNotificationChannelName: 'تشغيل الموسيقى',
+          androidNotificationIcon: 'drawable/ic_notification',
+          androidNotificationOngoing: false,
+          androidStopForegroundOnPause: false,
+        ),
+      );
+    } catch (e, s) {
+      reportFatal(e, s, 'تشغيل خدمة الصوت');
       return;
     }
     runApp(const MusicControlApp());

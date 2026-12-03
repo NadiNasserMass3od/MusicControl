@@ -11,6 +11,19 @@ String formatDuration(int ms) {
   return '$m:$s';
 }
 
+/// Starts playing [songs] from [index] and shows an error if it fails.
+Future<void> playFrom(BuildContext context, List<Song> songs, int index) async {
+  try {
+    await audioHandler.playQueue(songs, index);
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر تشغيل الأغنية: $e')),
+      );
+    }
+  }
+}
+
 /// All songs, sorted by title. Playback is wired in stage 3.
 class SongsTab extends StatelessWidget {
   const SongsTab({super.key});
@@ -27,7 +40,10 @@ class SongsTab extends StatelessWidget {
         }
         return ListView.builder(
           itemCount: songs.length,
-          itemBuilder: (context, i) => SongTile(song: songs[i]),
+          itemBuilder: (context, i) => SongTile(
+            song: songs[i],
+            onTap: () => playFrom(context, songs, i),
+          ),
         );
       },
     );
@@ -35,13 +51,15 @@ class SongsTab extends StatelessWidget {
 }
 
 class SongTile extends StatelessWidget {
-  const SongTile({super.key, required this.song});
+  const SongTile({super.key, required this.song, this.onTap});
 
   final Song song;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
+      onTap: onTap,
       leading: const Icon(Icons.music_note),
       title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
