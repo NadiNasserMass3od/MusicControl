@@ -14,6 +14,9 @@ import 'lyrics_tab.dart';
 import 'search_tab.dart';
 import 'settings_page.dart';
 import 'songs_tab.dart';
+import 'folders_settings_page.dart';
+import '../data/queries.dart';
+import 'song_tile.dart' show playFrom;
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -219,31 +222,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
-                    )
-                  else
-                    IconButton(
-                      tooltip: 'تحديث المكتبة',
-                      icon: const Icon(Icons.refresh_outlined),
-                      onPressed: _rescan,
                     ),
-                  PopupMenuButton<String>(
-                    tooltip: 'المزيد',
-                    onSelected: (v) {
-                      if (v == 'tabs') {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            settings: const RouteSettings(name: '/settings/tabs'),
-                            builder: (_) => const TabsSettingsPage(),
-                          ),
-                        );
-                      } else {
-                        _openSettings();
-                      }
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'tabs', child: Text('ترتيب الأقسام')),
-                      PopupMenuItem(value: 'settings', child: Text('الإعدادات')),
-                    ],
+                  _TabMenu(
+                    tabs: tabs,
+                    onRefresh: _rescan,
+                    onSettings: _openSettings,
+                    onTabs: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        settings: const RouteSettings(name: '/settings/tabs'),
+                        builder: (_) => const TabsSettingsPage(),
+                      ),
+                    ),
+                    onHideFolders: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        settings: const RouteSettings(name: '/settings/folders'),
+                        builder: (_) => const FoldersSettingsPage(),
+                      ),
+                    ),
                   ),
                 ],
                 bottom: TabBar(
@@ -331,6 +326,108 @@ class _NoticesState extends State<_Notices> {
             ],
           ),
       ],
+    );
+  }
+}
+
+/// The one menu with every option for the tab that is showing: sorting, view
+/// actions, hide folders, then the app-wide entries.
+class _TabMenu extends StatelessWidget {
+  const _TabMenu({
+    required this.tabs,
+    required this.onRefresh,
+    required this.onSettings,
+    required this.onTabs,
+    required this.onHideFolders,
+  });
+
+  final List<TabDef> tabs;
+  final VoidCallback onRefresh;
+  final VoidCallback onSettings;
+  final VoidCallback onTabs;
+  final VoidCallback onHideFolders;
+
+  PopupMenuEntry<String> _heading(String t) => PopupMenuItem<String>(
+        enabled: false,
+        height: 32,
+        child: Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+      );
+
+  PopupMenuEntry<String> _sortItem(String prefix, String key, String label, String current) =>
+      PopupMenuItem<String>(
+        value: '$prefix:$key',
+        child: Row(
+          children: [
+            Expanded(child: Text(label)),
+            if (key == current) const Icon(Icons.check_rounded, size: 20),
+          ],
+        ),
+      );
+
+  Future<void> _shuffleAll(BuildContext context) async {
+    final all = await db.watchAllSongs().first;
+    if (all.isEmpty || !context.mounted) return;
+    final list = SongsTab.sorted(all, AppSettings.songSort.value)..shuffle();
+    await playFrom(context, list, 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ctrl = DefaultTabController.of(context);
+    return AnimatedBuilder(
+      animation: ctrl,
+      builder: (context, _) {
+        final key = tabs[ctrl.index.clamp(0, tabs.length - 1)].key;
+        final isSongs = key == 'songs';
+        final isGroup = key == 'albums' || key == 'artists' || key == 'folders';
+        return PopupMenuButton<String>(
+          tooltip: 'المزيد',
+          icon: const Icon(Icons.more_vert_rounded),
+          onSelected: (v) {
+            if (v.startsWith('song:')) {
+              AppSettings.setSongSort(v.substring(5));
+            } else if (v.startsWith('group:')) {
+              AppSettings.setGroupSort(v.substring(6));
+            } else {
+              switch (v) {
+                case 'shuffle':
+                  _shuffleAll(context);
+                case 'hide':
+                  onHideFolders();
+                case 'refresh':
+                  onRefresh();
+                case 'tabs':
+                  onTabs();
+                case 'settings':
+                  onSettings();
+              }
+            }
+          },
+          itemBuilder: (_) => [
+            if (isSongs) ...[
+              _heading('ترتيب حسب'),
+              for (final e in songSortOptions.entries)
+                _sortItem('song', e.key, e.value, AppSettings.songSort.value),
+              const PopupMenuDivider(),
+              const PopupMenuItem(value: 'shuffle', child: Text('تشغيل عشوائي')),
+              const PopupMenuDivider(),
+            ],
+            if (isGroup) ...[
+              _heading('ترتيب حسب'),
+              for (final e in groupSortOptions.entries)
+                _sortItem('group', e.key, e.value, AppSettings.groupSort.value),
+              const PopupMenuDivider(),
+            ],
+            if (key == 'folders') ...[
+              const PopupMenuItem(value: 'hide', child: Text('إخفاء المجلدات')),
+              const PopupMenuDivider(),
+            ],
+            const PopupMenuItem(value: 'refresh', child: Text('تحديث المكتبة')),
+            const PopupMenuItem(value: 'tabs', child: Text('ترتيب الأقسام')),
+            const PopupMenuItem(value: 'settings', child: Text('الإعدادات')),
+          ],
+        );
+      },
     );
   }
 }

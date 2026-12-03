@@ -199,6 +199,7 @@ class LyricsService {
     String artist = '',
     String album = '',
     bool refresh = false,
+    int durationSec = 0,
   }) async {
     final key = LyricsCache.keyFor(title, artist, album);
     lastFailed = const [];
@@ -218,18 +219,79 @@ class LyricsService {
     } on LyricsException catch (e) {
       lrcError = e;
     }
+    // LRCLIB stores many Arabic songs under Latin names, so an Arabic query
+    // finds nothing. Deezer gives the Latin title and artist for it.
+    try {
+      for (final n in await _deezerNames(title, artist)) {
+        try {
+          all.addAll(await _searchLrclib(title: n.$1, artist: n.$2, freeText: '${n.$1} ${n.$2}'));
+        } on LyricsException catch (e) {
+          lrcError ??= e;
+        }
+      }
+    } catch (_) {
+      // Deezer unreachable: the other sources still count.
+    }
     final w = await web;
     all.addAll(w.candidates);
     lastFailed = w.failed;
-    if (all.isEmpty && lrcError != null && w.candidates.isEmpty) throw lrcError;
-    if (all.isNotEmpty) await LyricsCache.write(key, all);
-    return all;
+    // Same lyrics from two places: keep the first.
+    final seen = <String>{};
+    final unique = <LyricsCandidate>[];
+    for (final c in all) {
+      if (seen.add(c.plain.replaceAll(RegExp(r'\s+'), ' ').trim())) unique.add(c);
+    }
+    // LRCLIB answers whose length matches the file come first, then synced.
+    int rank(LyricsCandidate c) {
+      var r = 0;
+      if (durationSec > 0 && c.seconds > 0 && (c.seconds - durationSec).abs() <= 3) r -= 2;
+      if (c.synced != null) r -= 1;
+      return r;
+    }
+
+    final indexed = unique.asMap().entries.toList()
+      ..sort((a, b) {
+        final d = rank(a.value).compareTo(rank(b.value));
+        return d != 0 ? d : a.key.compareTo(b.key);
+      });
+    final out = [for (final e in indexed) e.value];
+    if (out.isEmpty && lrcError != null && w.candidates.isEmpty) throw lrcError;
+    if (out.isNotEmpty) await LyricsCache.write(key, out);
+    return out;
+  }
+
+  /// Latin title and artist for a song, from Deezer's public search.
+  Future<List<(String, String)>> _deezerNames(String title, String artist) async {
+    final r = await http
+        .get(
+          Uri.https('api.deezer.com', '/search', {
+            'q': '$artist $title'.trim(),
+            'limit': '5',
+          }),
+          headers: {'User-Agent': _userAgent},
+        )
+        .timeout(const Duration(seconds: 12));
+    if (r.statusCode != 200) return const [];
+    final data = (jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>)['data'];
+    if (data is! List) return const [];
+    final out = <(String, String)>[];
+    final seen = <String>{};
+    for (final e in data) {
+      final m = e as Map<String, dynamic>;
+      final t = ((m['title_short'] ?? m['title']) as String?)?.trim() ?? '';
+      final a = ((m['artist'] as Map<String, dynamic>?)?['name'] as String?)?.trim() ?? '';
+      if (t.isEmpty || !seen.add('${t.toLowerCase()}|${a.toLowerCase()}')) continue;
+      out.add((t, a));
+      if (out.length >= 3) break;
+    }
+    return out;
   }
 
   Future<List<LyricsCandidate>> _searchLrclib({
     required String title,
     String artist = '',
     String album = '',
+    String? freeText,
   }) async {
     final headers = {'User-Agent': _userAgent};
     Future<List<dynamic>> run(Map<String, String> params) async {
@@ -244,11 +306,13 @@ class LyricsService {
     }
 
     try {
-      var list = await run({
-        'track_name': title,
-        if (artist.isNotEmpty) 'artist_name': artist,
-        if (album.isNotEmpty) 'album_name': album,
-      });
+      var list = freeText != null
+          ? await run({'q': freeText})
+          : await run({
+              'track_name': title,
+              if (artist.isNotEmpty) 'artist_name': artist,
+              if (album.isNotEmpty) 'album_name': album,
+            });
       if (list.isEmpty) {
         // Looser: one free-text query.
         list = await run({'q': '$title $artist'.trim()});

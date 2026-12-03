@@ -7,57 +7,35 @@ class Gap {
   static const double row = 80; // list row height
 }
 
-/// "Sort icon + current sort" row above a list. Tapping opens the choices.
+/// Shows the current sort and the count above a list. It only displays:
+/// every choice lives in the top overflow menu.
 class SortRow extends StatelessWidget {
-  const SortRow({
-    super.key,
-    required this.options,
-    required this.value,
-    required this.onSelected,
-    this.trailing = const [],
-  });
+  const SortRow({super.key, required this.label, required this.countText});
 
-  /// value -> label
-  final Map<String, String> options;
-  final String value;
-  final ValueChanged<String> onSelected;
-  final List<Widget> trailing;
+  final String label;
+  final String countText;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(Gap.page, 8, 8, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(Gap.page, 8, Gap.page, 4),
       child: SizedBox(
-        height: 44,
+        height: 40,
         child: Row(
           children: [
-            PopupMenuButton<String>(
-              initialValue: value,
-              onSelected: onSelected,
-              position: PopupMenuPosition.under,
-              itemBuilder: (_) => [
-                for (final e in options.entries)
-                  PopupMenuItem(value: e.key, child: Text(e.value)),
-              ],
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.sort_rounded, size: 22, color: scheme.onSurfaceVariant),
-                  const SizedBox(width: 10),
-                  Text(
-                    options[value] ?? '',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+            Icon(Icons.sort_rounded, size: 22, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 10),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurfaceVariant,
               ),
             ),
             const Spacer(),
-            ...trailing,
+            Text(countText, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
       ),
@@ -237,6 +215,84 @@ class SectionHeading extends StatelessWidget {
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       ),
+    );
+  }
+}
+
+typedef OpenDrill = void Function(String title, Widget body, {VoidCallback? onPlayAll});
+
+/// Lets a tab open an album, artist, folder or playlist inside its own page.
+/// The tab strip and mini player stay; the system back button (or the arrow)
+/// closes the detail and returns to the list.
+class DrillHost extends StatefulWidget {
+  const DrillHost({super.key, required this.builder});
+
+  final Widget Function(BuildContext context, OpenDrill open) builder;
+
+  @override
+  State<DrillHost> createState() => _DrillHostState();
+}
+
+class _DrillHostState extends State<DrillHost> {
+  String? _title;
+  Widget? _body;
+  VoidCallback? _play;
+
+  void _open(String title, Widget body, {VoidCallback? onPlayAll}) {
+    setState(() {
+      _title = title;
+      _body = body;
+      _play = onPlayAll;
+    });
+  }
+
+  void _close() => setState(() {
+        _title = null;
+        _body = null;
+        _play = null;
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final open = _body != null;
+    return PopScope(
+      canPop: !open,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && open) _close();
+      },
+      child: open
+          ? Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 8, 0),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'رجوع',
+                        icon: const BackButtonIcon(),
+                        onPressed: _close,
+                      ),
+                      Expanded(
+                        child: Text(
+                          _title ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      if (_play != null)
+                        IconButton(
+                          tooltip: 'تشغيل الكل',
+                          icon: const Icon(Icons.play_arrow_rounded, size: 30),
+                          onPressed: _play,
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(child: _body!),
+              ],
+            )
+          : widget.builder(context, _open),
     );
   }
 }

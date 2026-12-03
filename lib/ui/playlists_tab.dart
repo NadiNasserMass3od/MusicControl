@@ -6,12 +6,17 @@ import '../main.dart';
 import 'playlist_sheet.dart';
 import 'song_tile.dart';
 import 'songs_tab.dart';
+import 'widgets.dart';
 
 class PlaylistsTab extends StatelessWidget {
   const PlaylistsTab({super.key});
 
   @override
   Widget build(BuildContext context) {
+    return DrillHost(builder: _build);
+  }
+
+  Widget _build(BuildContext context, OpenDrill open) {
     return StreamBuilder<List<PlaylistInfo>>(
       stream: db.watchPlaylists(),
       builder: (context, snap) {
@@ -31,10 +36,20 @@ class PlaylistsTab extends StatelessWidget {
                 leading: const Icon(Icons.queue_music_rounded),
                 title: Text(p.name),
                 subtitle: Text('${p.count} أغنية'),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => PlaylistPage(id: p.id, name: p.name),
+                onTap: () => open(
+                  p.name,
+                  StreamBuilder<List<Song>>(
+                    stream: db.watchPlaylistSongs(p.id),
+                    builder: (context, snap) => SongList(
+                      songs: snap.data ?? const <Song>[],
+                      emptyText: 'القائمة فاضية. ضيف أغاني من قايمة ⋮ جنب أي أغنية.',
+                      onRemove: (s) => db.removeFromPlaylist(p.id, s.id),
+                    ),
                   ),
+                  onPlayAll: () async {
+                    final songs = await db.watchPlaylistSongs(p.id).first;
+                    if (songs.isNotEmpty && context.mounted) playFrom(context, songs, 0);
+                  },
                 ),
                 trailing: PopupMenuButton<String>(
                   onSelected: (v) => _menu(context, p, v),

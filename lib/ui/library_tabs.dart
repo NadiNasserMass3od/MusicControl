@@ -5,7 +5,6 @@ import '../core/settings.dart';
 import '../data/database.dart';
 import '../data/queries.dart';
 import '../main.dart';
-import 'folders_settings_page.dart';
 import 'song_tile.dart';
 import 'widgets.dart';
 import 'songs_tab.dart';
@@ -40,11 +39,21 @@ List<_Group> _groupSongs(
   return out;
 }
 
-const _groupSortOptions = {'name': 'الاسم', 'count': 'عدد الأغاني'};
+int _totalSize(_Group g) => g.songs.fold(0, (a, b) => a + SongsTab.sizeOf(b));
+int _totalDuration(_Group g) => g.songs.fold(0, (a, b) => a + b.durationMs);
+int _newest(_Group g) => g.songs.fold(0, (a, b) => b.dateAddedSec > a ? b.dateAddedSec : a);
 
 List<_Group> _sortGroups(List<_Group> groups, String by) {
-  if (by == 'count') {
-    groups.sort((a, b) => b.songs.length.compareTo(a.songs.length));
+  switch (by) {
+    case 'count':
+      groups.sort((a, b) => b.songs.length.compareTo(a.songs.length));
+    case 'added':
+      groups.sort((a, b) => _newest(b).compareTo(_newest(a)));
+    case 'duration':
+      groups.sort((a, b) => _totalDuration(b).compareTo(_totalDuration(a)));
+    case 'size':
+      final sizes = {for (final g in groups) g: _totalSize(g)};
+      groups.sort((a, b) => sizes[b]!.compareTo(sizes[a]!));
   }
   return groups;
 }
@@ -54,6 +63,10 @@ class AlbumsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return DrillHost(builder: (context, open) => _build(context, open));
+  }
+
+  Widget _build(BuildContext context, OpenDrill open) {
     return StreamBuilder<List<Song>>(
       stream: db.watchAllSongs(),
       builder: (context, snap) => ValueListenableBuilder<String>(
@@ -71,15 +84,10 @@ class AlbumsTab extends StatelessWidget {
           return Column(
             children: [
               SortRow(
-                options: _groupSortOptions,
-                value: by,
-                onSelected: AppSettings.setGroupSort,
-                trailing: [
-                  Text('${groups.length} ألبوم', style: Theme.of(context).textTheme.bodySmall),
-                  const SizedBox(width: 12),
-                ],
+                label: groupSortOptions[by] ?? '',
+                countText: '${groups.length} ألبوم',
               ),
-              Expanded(child: _AlbumGrid(groups: groups)),
+              Expanded(child: _AlbumGrid(groups: groups, open: open)),
             ],
           );
         },
@@ -93,6 +101,10 @@ class ArtistsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return DrillHost(builder: (context, open) => _build(context, open));
+  }
+
+  Widget _build(BuildContext context, OpenDrill open) {
     return StreamBuilder<List<Song>>(
       stream: db.watchAllSongs(),
       builder: (context, snap) => ValueListenableBuilder<String>(
@@ -110,18 +122,14 @@ class ArtistsTab extends StatelessWidget {
           return Column(
             children: [
               SortRow(
-                options: _groupSortOptions,
-                value: by,
-                onSelected: AppSettings.setGroupSort,
-                trailing: [
-                  Text('${groups.length} فنان', style: Theme.of(context).textTheme.bodySmall),
-                  const SizedBox(width: 12),
-                ],
+                label: groupSortOptions[by] ?? '',
+                countText: '${groups.length} فنان',
               ),
               Expanded(
                 child: _GroupList(
                   groups: groups,
                   icon: Icons.person_outline_rounded,
+                  open: open,
                   rail: by == 'name',
                   metaOf: (g) => '${g.albums.length} ألبوم | ${g.songs.length} أغنية',
                 ),
@@ -139,7 +147,7 @@ class ArtistsTab extends StatelessWidget {
 class FoldersTab extends StatelessWidget {
   const FoldersTab({super.key});
 
-  Widget _card(BuildContext context, String title, List<Song> songs, IconData icon) {
+  Widget _card(BuildContext context, OpenDrill open, String title, List<Song> songs, IconData icon) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 14),
@@ -147,10 +155,10 @@ class FoldersTab extends StatelessWidget {
         borderRadius: BorderRadius.circular(28),
         onTap: songs.isEmpty
             ? null
-            : () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => GroupPage(title: title, songs: songs),
-                  ),
+            : () => open(
+                  title,
+                  SongList(songs: songs),
+                  onPlayAll: () => playFrom(context, songs, 0),
                 ),
         child: SizedBox(
           width: 140,
@@ -183,6 +191,10 @@ class FoldersTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return DrillHost(builder: (context, open) => _build(context, open));
+  }
+
+  Widget _build(BuildContext context, OpenDrill open) {
     return StreamBuilder<List<Song>>(
       stream: db.watchAllSongs(),
       builder: (context, snap) => ValueListenableBuilder<String>(
@@ -204,29 +216,14 @@ class FoldersTab extends StatelessWidget {
           return Column(
             children: [
               SortRow(
-                options: _groupSortOptions,
-                value: by,
-                onSelected: AppSettings.setGroupSort,
-                trailing: [
-                  Text('${groups.length} مجلد', style: Theme.of(context).textTheme.bodySmall),
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert_rounded),
-                    onSelected: (_) => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        settings: const RouteSettings(name: '/settings/folders'),
-                        builder: (_) => const FoldersSettingsPage(),
-                      ),
-                    ),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'hide', child: Text('إخفاء المجلدات')),
-                    ],
-                  ),
-                ],
+                label: groupSortOptions[by] ?? '',
+                countText: '${groups.length} مجلد',
               ),
               Expanded(
                 child: _GroupList(
                   groups: groups,
                   icon: Icons.folder_outlined,
+                  open: open,
                   rail: by == 'name',
                   emptyText: 'مفيش مجلدات ظاهرة. من النقط التلاتة تقدر تظهرها.',
                   metaOf: (g) => g.subFolders > 0
@@ -242,6 +239,7 @@ class FoldersTab extends StatelessWidget {
                           stream: db.watchRecentSongs(),
                           builder: (c, r) => _card(
                             c,
+                            open,
                             'أضيفت مؤخراً',
                             r.data ?? const <Song>[],
                             Icons.schedule_rounded,
@@ -251,6 +249,7 @@ class FoldersTab extends StatelessWidget {
                           stream: db.watchMostPlayed(),
                           builder: (c, r) => _card(
                             c,
+                            open,
                             'الأكثر تشغيلاً',
                             (r.data ?? const <SongCount>[]).map((e) => e.song).toList(),
                             Icons.trending_up_rounded,
@@ -274,6 +273,7 @@ class _GroupList extends StatelessWidget {
     required this.groups,
     required this.icon,
     required this.metaOf,
+    required this.open,
     this.rail = false,
     this.header,
     this.emptyText = 'مفيش حاجة لسه',
@@ -282,6 +282,7 @@ class _GroupList extends StatelessWidget {
   final List<_Group> groups;
   final IconData icon;
   final String Function(_Group g) metaOf;
+  final OpenDrill open;
   final bool rail;
   final Widget? header;
   final String emptyText;
@@ -313,10 +314,10 @@ class _GroupList extends StatelessWidget {
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(metaOf(g), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => GroupPage(title: g.name, songs: g.songs),
-                    ),
+                  onTap: () => open(
+                    g.name,
+                    SongList(songs: g.songs),
+                    onPlayAll: () => playFrom(context, g.songs, 0),
                   ),
                 ),
               );
@@ -354,9 +355,10 @@ class GroupPage extends StatelessWidget {
 
 /// Albums as big covers, two per row.
 class _AlbumGrid extends StatelessWidget {
-  const _AlbumGrid({required this.groups});
+  const _AlbumGrid({required this.groups, required this.open});
 
   final List<_Group> groups;
+  final OpenDrill open;
 
   @override
   Widget build(BuildContext context) {
@@ -375,10 +377,10 @@ class _AlbumGrid extends StatelessWidget {
         final g = groups[i];
         return InkWell(
           borderRadius: BorderRadius.circular(28),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => GroupPage(title: g.name, songs: g.songs),
-            ),
+          onTap: () => open(
+            g.name,
+            SongList(songs: g.songs),
+            onPlayAll: () => playFrom(context, g.songs, 0),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

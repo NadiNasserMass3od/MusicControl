@@ -58,6 +58,7 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
         artist: _artist.text.trim(),
         album: _album.text.trim(),
         refresh: refresh,
+        durationSec: (widget.song.durationMs / 1000).round(),
       );
       if (!mounted) return;
       setState(() {

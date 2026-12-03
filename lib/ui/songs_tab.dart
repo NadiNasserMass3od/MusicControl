@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../core/settings.dart';
@@ -50,15 +52,32 @@ class SongList extends StatelessWidget {
 class SongsTab extends StatelessWidget {
   const SongsTab({super.key});
 
+  static final Map<int, int> _sizes = {};
+
+  /// File size in bytes (cached).
+  static int sizeOf(Song s) {
+    return _sizes.putIfAbsent(s.id, () {
+      try {
+        return File(s.path).lengthSync();
+      } catch (_) {
+        return 0;
+      }
+    });
+  }
+
   static List<Song> sorted(List<Song> songs, String by) {
     final list = [...songs];
     switch (by) {
       case 'artist':
         list.sort((a, b) => a.artist.compareTo(b.artist));
+      case 'album':
+        list.sort((a, b) => a.album.compareTo(b.album));
       case 'added':
         list.sort((a, b) => b.dateAddedSec.compareTo(a.dateAddedSec));
       case 'duration':
         list.sort((a, b) => b.durationMs.compareTo(a.durationMs));
+      case 'size':
+        list.sort((a, b) => sizeOf(b).compareTo(sizeOf(a)));
       default:
         list.sort((a, b) => a.title.compareTo(b.title));
     }
@@ -78,27 +97,8 @@ class SongsTab extends StatelessWidget {
             return Column(
               children: [
                 SortRow(
-                  options: const {
-                    'title': 'الاسم',
-                    'artist': 'الفنان',
-                    'added': 'الأحدث إضافة',
-                    'duration': 'الأطول',
-                  },
-                  value: by,
-                  onSelected: AppSettings.setSongSort,
-                  trailing: [
-                    Text('${songs.length} أغنية', style: Theme.of(context).textTheme.bodySmall),
-                    IconButton(
-                      tooltip: 'تشغيل عشوائي',
-                      icon: const Icon(Icons.shuffle_rounded),
-                      onPressed: songs.isEmpty
-                          ? null
-                          : () {
-                              final shuffled = [...songs]..shuffle();
-                              playFrom(context, shuffled, 0);
-                            },
-                    ),
-                  ],
+                  label: songSortOptions[by] ?? '',
+                  countText: '${songs.length} أغنية',
                 ),
                 Expanded(
                   child: SongList(

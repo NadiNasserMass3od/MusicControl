@@ -15,11 +15,27 @@ const allTabs = [
   TabDef('songs', 'الأغاني'),
   TabDef('albums', 'الألبومات'),
   TabDef('artists', 'الفنانين'),
-  TabDef('lyrics', 'الكلمات'),
   TabDef('mostPlayed', 'الأكثر تشغيلاً'),
   TabDef('recent', 'أضيفت مؤخراً'),
   TabDef('search', 'بحث'),
 ];
+
+const songSortOptions = {
+  'title': 'الاسم',
+  'artist': 'الفنان',
+  'album': 'الألبوم',
+  'added': 'تاريخ الإضافة',
+  'duration': 'المدة',
+  'size': 'الحجم',
+};
+
+const groupSortOptions = {
+  'name': 'الاسم',
+  'count': 'عدد الأغاني',
+  'added': 'تاريخ الإضافة',
+  'duration': 'المدة',
+  'size': 'الحجم',
+};
 
 /// User choices that are remembered between runs.
 class AppSettings {
