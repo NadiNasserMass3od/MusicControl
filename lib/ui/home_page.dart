@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/breadcrumb.dart';
 import '../data/library_scanner.dart';
 import '../main.dart';
 import 'mini_player.dart';
@@ -164,13 +165,66 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         ),
         bottomNavigationBar: const MiniPlayer(),
-        body: TabBarView(
+        body: Column(
           children: [
-            const SongsTab(),
-            for (final t in _tabs.skip(1)) Center(child: Text(t)),
+            const _Notices(),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  const SongsTab(),
+                  for (final t in _tabs.skip(1)) Center(child: Text(t)),
+                ],
+              ),
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Messages at the top: audio service failure, or the step the app was at
+/// when the previous run was killed.
+class _Notices extends StatefulWidget {
+  const _Notices();
+
+  @override
+  State<_Notices> createState() => _NoticesState();
+}
+
+class _NoticesState extends State<_Notices> {
+  bool _hidePrevious = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final prev = Breadcrumb.unfinishedStep;
+    return Column(
+      children: [
+        ValueListenableBuilder<String?>(
+          valueListenable: audioError,
+          builder: (context, err, _) => err == null
+              ? const SizedBox.shrink()
+              : MaterialBanner(
+                  content: SelectableText(err),
+                  actions: [
+                    TextButton(
+                      onPressed: () => ensureAudio().catchError((Object _) {}),
+                      child: const Text('إعادة المحاولة'),
+                    ),
+                  ],
+                ),
+        ),
+        if (prev != null && !_hidePrevious)
+          MaterialBanner(
+            content: Text('المرة اللي فاتت التطبيق اتقفل بعد الخطوة: $prev'),
+            actions: [
+              TextButton(
+                onPressed: () => setState(() => _hidePrevious = true),
+                child: const Text('إخفاء'),
+              ),
+            ],
+          ),
+      ],
     );
   }
 }

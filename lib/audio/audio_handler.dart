@@ -3,6 +3,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../core/breadcrumb.dart';
 import '../data/database.dart';
 
 /// Plays local files and exposes them to the notification, the lock screen
@@ -80,6 +81,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   /// Replaces the queue with [songs] and starts playing at [startIndex].
   Future<void> playQueue(List<Song> songs, int startIndex) async {
     if (songs.isEmpty) return;
+    Breadcrumb.mark('play-begin');
     // Android 13+ shows no notification without this permission.
     if (!await Permission.notification.isGranted) {
       await Permission.notification.request();
@@ -93,8 +95,10 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       initialIndex: startIndex,
       initialPosition: Duration.zero,
     );
+    Breadcrumb.mark('play-loaded');
     mediaItem.add(items[startIndex]);
     await _player.play();
+    Breadcrumb.mark('play-done');
   }
 
   @override

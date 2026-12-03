@@ -10,6 +10,13 @@ class MiniPlayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: audioReady,
+      builder: (context, ready, _) => ready ? _bar(context) : const SizedBox.shrink(),
+    );
+  }
+
+  Widget _bar(BuildContext context) {
     return StreamBuilder<MediaItem?>(
       stream: audioHandler.mediaItem,
       builder: (context, snap) {

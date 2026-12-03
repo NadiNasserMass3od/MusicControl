@@ -14,6 +14,7 @@ String formatDuration(int ms) {
 /// Starts playing [songs] from [index] and shows an error if it fails.
 Future<void> playFrom(BuildContext context, List<Song> songs, int index) async {
   try {
+    await ensureAudio();
     await audioHandler.playQueue(songs, index);
   } catch (e) {
     if (context.mounted) {
