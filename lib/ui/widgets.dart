@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/database.dart' show Song;
+import '../data/queries.dart';
 import '../core/i18n.dart';
 import '../core/settings.dart';
 import '../main.dart' show db;
