@@ -84,3 +84,4 @@ class AppSettings {
     await _prefs?.setBool('showMiniPlayer', v);
   }
 }
+// Stored with shared_preferences.
