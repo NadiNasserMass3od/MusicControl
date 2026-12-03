@@ -133,7 +133,8 @@ class AppSettings {
   static TabDef _def(String key) => allTabs.firstWhere((t) => t.key == key);
 
   /// Every tab in the user's order, hidden ones included (for settings).
-  static List<TabDef> get orderedTabs => tabOrder.value.map(_def).toList();
+  static List<TabDef> get orderedTabs =>
+      tabOrder.value.map(_def).where((t) => t.key != 'search').toList();
 
   static List<TabDef> get visibleTabs {
     final list = orderedTabs.where((t) => !hiddenTabs.value.contains(t.key)).toList();

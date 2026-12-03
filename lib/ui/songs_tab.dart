@@ -100,6 +100,9 @@ class SongsTab extends StatelessWidget {
                 SortRow(
                   label: tr(songSortOptions[by] ?? ''),
                   countText: tr('${songs.length} أغنية'),
+                  options: songSortOptions,
+                  current: by,
+                  onPick: AppSettings.setSongSort,
                 ),
                 Expanded(
                   child: SongList(

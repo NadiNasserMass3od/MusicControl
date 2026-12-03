@@ -93,6 +93,9 @@ class AlbumsTab extends StatelessWidget {
               SortRow(
                 label: tr(groupSortOptions[by] ?? ''),
                 countText: tr('${groups.length} ألبوم'),
+                options: groupSortOptions,
+                current: by,
+                onPick: AppSettings.setGroupSort,
               ),
               Expanded(child: _AlbumGrid(groups: groups, open: open)),
             ],
@@ -131,6 +134,9 @@ class ArtistsTab extends StatelessWidget {
               SortRow(
                 label: tr(groupSortOptions[by] ?? ''),
                 countText: tr('${groups.length} فنان'),
+                options: groupSortOptions,
+                current: by,
+                onPick: AppSettings.setGroupSort,
               ),
               Expanded(
                 child: _GroupList(
@@ -228,6 +234,9 @@ class FoldersTab extends StatelessWidget {
               SortRow(
                 label: tr(groupSortOptions[by] ?? ''),
                 countText: tr('${groups.length} مجلد'),
+                options: groupSortOptions,
+                current: by,
+                onPick: AppSettings.setGroupSort,
                 actions: [
                   rowAction(
                     context,
@@ -255,6 +264,20 @@ class FoldersTab extends StatelessWidget {
                 child: _GroupList(
                   groups: groups,
                   icon: Icons.folder_outlined,
+                  onGroupTap: (g) {
+                    final all = snap.data ?? <Song>[];
+                    final desc = all
+                        .where((x) => x.folder == g.path || x.folder.startsWith('${g.path}/'))
+                        .toList();
+                    open(
+                      g.name,
+                      _FolderLevel(path: g.path, all: all, open: open),
+                      onPlayAll: () => playFrom(context, desc, 0),
+                      count: desc.length,
+                      songs: desc,
+                      crumbs: _crumbsOf(g.path),
+                    );
+                  },
                   open: open,
                   rail: by == 'name',
                   emptyText: tr('مفيش مجلدات ظاهرة. من النقط التلاتة تقدر تظهرها.'),
@@ -277,6 +300,7 @@ class _GroupList extends StatelessWidget {
     required this.open,
     this.rail = false,
     this.header,
+    this.onGroupTap,
     this.emptyText = 'مفيش حاجة لسه',
   });
 
@@ -286,6 +310,7 @@ class _GroupList extends StatelessWidget {
   final OpenDrill open;
   final bool rail;
   final Widget? header;
+  final void Function(_Group g)? onGroupTap;
   final String emptyText;
 
   @override
@@ -315,7 +340,9 @@ class _GroupList extends StatelessWidget {
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(metaOf(g), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  onTap: () => open(
+                  onTap: onGroupTap != null
+                      ? () => onGroupTap!(g)
+                      : () => open(
                     g.name,
                     SongList(songs: g.songs),
                     onPlayAll: () => playFrom(context, g.songs, 0),
@@ -431,5 +458,99 @@ class _AlbumGrid extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+
+/// One level of the folder tree: its subfolders first, then its own songs.
+class _FolderLevel extends StatelessWidget {
+  const _FolderLevel({required this.path, required this.all, required this.open});
+
+  final String path;
+  final List<Song> all;
+  final OpenDrill open;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ValueListenableBuilder<String>(
+      valueListenable: AppSettings.songSort,
+      builder: (context, by, _) => ValueListenableBuilder<bool>(
+        valueListenable: drillFavOnly,
+        builder: (context, fav, _) => ValueListenableBuilder<Set<int>>(
+          valueListenable: AppSettings.favorites,
+          builder: (context, favs, _) {
+            final subs = <String, List<Song>>{};
+            final direct = <Song>[];
+            final prefix = '$path/';
+            for (final s in all) {
+              if (s.folder == path) {
+                direct.add(s);
+              } else if (s.folder.startsWith(prefix)) {
+                final rest = s.folder.substring(prefix.length);
+                final name = rest.split('/').first;
+                subs.putIfAbsent(name, () => []).add(s);
+              }
+            }
+            final names = subs.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+            final shown = SongsTab.sorted(
+              fav ? direct.where((x) => favs.contains(x.id)).toList() : direct,
+              by,
+            );
+            if (names.isEmpty && shown.isEmpty) {
+              return Center(child: Text(tr('مفيش حاجة هنا')));
+            }
+            return ListView(
+              children: [
+                for (final name in names)
+                  Container(
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.35)),
+                      ),
+                    ),
+                    child: ListTile(
+                      contentPadding: EdgeInsetsDirectional.only(start: Gap.page, end: 12),
+                      leading: ArtTile(child: Icon(Icons.folder_outlined, color: scheme.onSurface)),
+                      title: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(
+                        tr('${_subCount(subs[name]!, '$prefix$name')} مجلد | ${subs[name]!.length} أغنية'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => open(
+                        name,
+                        _FolderLevel(path: '$prefix$name', all: all, open: open),
+                        onPlayAll: () => playFrom(context, subs[name]!, 0),
+                        count: subs[name]!.length,
+                        songs: subs[name]!,
+                        crumbs: _crumbsOf('$prefix$name'),
+                      ),
+                    ),
+                  ),
+                for (var i = 0; i < shown.length; i++)
+                  SongTile(song: shown[i], onTap: () => playFrom(context, shown, i)),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  static int _subCount(List<Song> songs, String path) {
+    final set = <String>{};
+    final prefix = '$path/';
+    for (final s in songs) {
+      if (s.folder.startsWith(prefix)) {
+        set.add(s.folder.substring(prefix.length).split('/').first);
+      }
+    }
+    return set.length;
   }
 }

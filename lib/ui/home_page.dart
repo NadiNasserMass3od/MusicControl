@@ -404,26 +404,16 @@ class _TabMenu extends StatelessWidget {
           },
           itemBuilder: (_) => [
             if (isSongs) ...[
-              _heading(tr('ترتيب حسب')),
-              for (final e in songSortOptions.entries)
-                _sortItem('song', e.key, e.value, AppSettings.songSort.value),
-              PopupMenuDivider(),
-              PopupMenuItem(value: 'shuffle', child: Text('تشغيل عشوائي')),
-              PopupMenuDivider(),
-            ],
-            if (isGroup) ...[
-              _heading(tr('ترتيب حسب')),
-              for (final e in groupSortOptions.entries)
-                _sortItem('group', e.key, e.value, AppSettings.groupSort.value),
+              PopupMenuItem(value: 'shuffle', child: Text(tr('تشغيل عشوائي'))),
               PopupMenuDivider(),
             ],
             if (key == 'folders') ...[
-              PopupMenuItem(value: 'hide', child: Text('إخفاء المجلدات')),
+              PopupMenuItem(value: 'hide', child: Text(tr('إخفاء المجلدات'))),
               PopupMenuDivider(),
             ],
-            PopupMenuItem(value: 'refresh', child: Text('تحديث المكتبة')),
-            PopupMenuItem(value: 'tabs', child: Text('ترتيب الأقسام')),
-            PopupMenuItem(value: 'settings', child: Text('الإعدادات')),
+            PopupMenuItem(value: 'refresh', child: Text(tr('تحديث المكتبة'))),
+            PopupMenuItem(value: 'tabs', child: Text(tr('ترتيب الأقسام'))),
+            PopupMenuItem(value: 'settings', child: Text(tr('الإعدادات'))),
           ],
         );
       },

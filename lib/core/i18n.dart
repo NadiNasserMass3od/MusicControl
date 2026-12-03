@@ -2,6 +2,7 @@ import 'settings.dart';
 
 /// Arabic is the app's own text; English is looked up here.
 const Map<String, String> _en = {
+  'مفيش حاجة هنا': 'Nothing here',
   'قص ونغمة': 'Trim and ringtone',
   'قص': 'Trim',
   'بحلل الصوت...': 'Analysing audio...',
