@@ -74,10 +74,12 @@ class MusicControlApp extends StatelessWidget {
     final base = ColorScheme.fromSeed(seedColor: seed, brightness: b);
     final scheme = dark
         ? base.copyWith(
-            surface: const Color(0xFF0B0F0E),
-            surfaceContainerLowest: const Color(0xFF161B19),
-            surfaceContainer: const Color(0xFF1B2220),
-            surfaceContainerHigh: const Color(0xFF262E2B),
+            surface: const Color(0xFF000000),
+            surfaceContainerLowest: const Color(0xFF18181A),
+            surfaceContainer: const Color(0xFF18181A),
+            surfaceContainerHigh: const Color(0xFF3A3A3D),
+            primary: const Color(0xFF4D82FF),
+            onSurfaceVariant: const Color(0xFF9A9AA0),
           )
         : base.copyWith(
             surface: const Color(0xFFF2F3F5),
@@ -107,13 +109,10 @@ class MusicControlApp extends StatelessWidget {
       ),
       tabBarTheme: TabBarThemeData(
         dividerColor: Colors.transparent,
-        indicatorSize: TabBarIndicatorSize.tab,
-        indicator: BoxDecoration(
-          color: scheme.primary.withValues(alpha: 0.18),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        labelColor: scheme.primary,
-        unselectedLabelColor: scheme.onSurface.withValues(alpha: 0.7),
+        indicatorSize: TabBarIndicatorSize.label,
+        indicator: const BoxDecoration(),
+        labelColor: scheme.onSurface,
+        unselectedLabelColor: scheme.onSurfaceVariant,
         labelStyle: const TextStyle(fontWeight: FontWeight.w700),
         labelPadding: const EdgeInsets.symmetric(horizontal: 18),
       ),

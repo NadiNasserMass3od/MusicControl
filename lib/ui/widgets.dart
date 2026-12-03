@@ -1,0 +1,242 @@
+import 'package:flutter/material.dart';
+
+/// Spacing and type scale used everywhere, so screens line up.
+class Gap {
+  static const double page = 20; // side margin of lists
+  static const double tile = 64; // rounded square art
+  static const double row = 80; // list row height
+}
+
+/// "Sort icon + current sort" row above a list. Tapping opens the choices.
+class SortRow extends StatelessWidget {
+  const SortRow({
+    super.key,
+    required this.options,
+    required this.value,
+    required this.onSelected,
+    this.trailing = const [],
+  });
+
+  /// value -> label
+  final Map<String, String> options;
+  final String value;
+  final ValueChanged<String> onSelected;
+  final List<Widget> trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(Gap.page, 8, 8, 4),
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          children: [
+            PopupMenuButton<String>(
+              initialValue: value,
+              onSelected: onSelected,
+              position: PopupMenuPosition.under,
+              itemBuilder: (_) => [
+                for (final e in options.entries)
+                  PopupMenuItem(value: e.key, child: Text(e.value)),
+              ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.sort_rounded, size: 22, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 10),
+                  Text(
+                    options[value] ?? '',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Spacer(),
+            ...trailing,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// First letter used by the index rail: A-Z, an Arabic letter, or #.
+String indexLetter(String name) {
+  final t = name.trim();
+  if (t.isEmpty) return '#';
+  var c = t.substring(0, 1).toUpperCase();
+  if ('أإآ'.contains(c)) c = 'ا';
+  final code = c.codeUnitAt(0);
+  final latin = code >= 65 && code <= 90;
+  final arabic = code >= 0x0621 && code <= 0x064A;
+  return latin || arabic ? c : '#';
+}
+
+/// A list with fixed-height rows and a letter rail on the edge that jumps to
+/// the first row of a letter. The rail only makes sense for lists sorted by
+/// name, so callers turn it off for other sorts.
+class IndexedListView extends StatefulWidget {
+  const IndexedListView({
+    super.key,
+    required this.count,
+    required this.nameOf,
+    required this.itemBuilder,
+    this.itemExtent = Gap.row,
+    this.showRail = true,
+    this.header,
+  });
+
+  final int count;
+  final String Function(int index) nameOf;
+  final Widget Function(BuildContext context, int index) itemBuilder;
+  final double itemExtent;
+  final bool showRail;
+  final Widget? header;
+
+  @override
+  State<IndexedListView> createState() => _IndexedListViewState();
+}
+
+class _IndexedListViewState extends State<IndexedListView> {
+  final ScrollController _c = ScrollController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _jump(int index) {
+    if (!_c.hasClients) return;
+    final max = _c.position.maxScrollExtent;
+    _c.jumpTo((index * widget.itemExtent).clamp(0.0, max));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final letters = <String>[];
+    final firstIndex = <String, int>{};
+    if (widget.showRail) {
+      for (var i = 0; i < widget.count; i++) {
+        final l = indexLetter(widget.nameOf(i));
+        if (!firstIndex.containsKey(l)) {
+          firstIndex[l] = i;
+          letters.add(l);
+        }
+      }
+    }
+    final rail = widget.showRail && letters.length > 1;
+    final list = ListView.builder(
+      controller: _c,
+      padding: EdgeInsetsDirectional.only(end: rail ? 30 : 0, bottom: 12),
+      itemCount: widget.count,
+      itemExtent: widget.itemExtent,
+      itemBuilder: widget.itemBuilder,
+    );
+    if (!rail) return list;
+    final scheme = Theme.of(context).colorScheme;
+    return Stack(
+      children: [
+        list,
+        PositionedDirectional(
+          end: 6,
+          top: 8,
+          bottom: 8,
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final slot = (c.maxHeight / letters.length).clamp(10.0, 22.0);
+              final height = slot * letters.length;
+              void pick(double dy) {
+                final i = (dy / slot).floor().clamp(0, letters.length - 1);
+                _jump(firstIndex[letters[i]]!);
+              }
+
+              return Align(
+                alignment: Alignment.center,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onVerticalDragStart: (d) => pick(d.localPosition.dy),
+                  onVerticalDragUpdate: (d) => pick(d.localPosition.dy),
+                  onTapDown: (d) => pick(d.localPosition.dy),
+                  child: Container(
+                    width: 22,
+                    height: height,
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Column(
+                      children: [
+                        for (final l in letters)
+                          SizedBox(
+                            height: slot,
+                            child: Center(
+                              child: Text(
+                                l,
+                                style: TextStyle(
+                                  fontSize: slot >= 16 ? 12 : 9,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Rounded square art tile (Samsung Music style).
+class ArtTile extends StatelessWidget {
+  const ArtTile({super.key, required this.child, this.size = Gap.tile, this.radius = 18});
+
+  final Widget child;
+  final double size;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Grey small heading above a group of rows.
+class SectionHeading extends StatelessWidget {
+  const SectionHeading(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(28, 20, 20, 8),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}

@@ -33,6 +33,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _blocked = false;
 
   static Widget _tabBody(String key) => switch (key) {
+        'favorites' => const FavoritesTab(),
         'songs' => const SongsTab(),
         'albums' => const AlbumsTab(),
         'artists' => const ArtistsTab(),
@@ -203,7 +204,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             length: tabs.length,
             child: Scaffold(
               appBar: AppBar(
-                title: const Text('الموسيقى'),
+                title: const Text('مشغل الموسيقى'),
                 actions: [
                   IconButton(
                     tooltip: 'بحث',
@@ -225,10 +226,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       icon: const Icon(Icons.refresh_outlined),
                       onPressed: _rescan,
                     ),
-                  IconButton(
-                    tooltip: 'الإعدادات',
-                    icon: const Icon(Icons.settings_outlined),
-                    onPressed: _openSettings,
+                  PopupMenuButton<String>(
+                    tooltip: 'المزيد',
+                    onSelected: (v) {
+                      if (v == 'tabs') {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            settings: const RouteSettings(name: '/settings/tabs'),
+                            builder: (_) => const TabsSettingsPage(),
+                          ),
+                        );
+                      } else {
+                        _openSettings();
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'tabs', child: Text('ترتيب الأقسام')),
+                      PopupMenuItem(value: 'settings', child: Text('الإعدادات')),
+                    ],
                   ),
                 ],
                 bottom: TabBar(
@@ -237,10 +252,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   dividerColor: Colors.transparent,
                   indicatorSize: TabBarIndicatorSize.label,
                   labelPadding: const EdgeInsets.symmetric(horizontal: 16),
-                  labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                  unselectedLabelStyle: const TextStyle(fontSize: 15),
+                  labelStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                  unselectedLabelStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   unselectedLabelColor: scheme.onSurfaceVariant,
-                  tabs: [for (final t in tabs) Tab(text: t.title, height: 44)],
+                  tabs: [for (final t in tabs) Tab(text: t.title, height: 48)],
                 ),
               ),
               bottomNavigationBar: const MiniPlayer(),

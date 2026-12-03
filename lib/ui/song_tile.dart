@@ -8,6 +8,7 @@ import '../data/database.dart';
 import '../main.dart';
 import 'lyrics_page.dart';
 import 'playlist_sheet.dart';
+import 'widgets.dart';
 
 String formatDuration(int ms) {
   final total = ms ~/ 1000;
@@ -66,37 +67,50 @@ class SongTile extends StatelessWidget {
   Widget _noArt(BuildContext context) => Container(
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
         ),
         child: Icon(
           Icons.music_note_rounded,
-          color: Theme.of(context).colorScheme.primary,
+          color: Theme.of(context).colorScheme.onSurface,
         ),
       );
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.35)),
+        ),
+      ),
+      child: ListTile(
+      contentPadding: const EdgeInsetsDirectional.only(start: Gap.page, end: 4),
       onTap: onTap,
       leading: ValueListenableBuilder<bool>(
         valueListenable: AppSettings.showArtwork,
         builder: (context, show, _) => SizedBox(
-        width: 56,
-        height: 56,
+        width: Gap.tile,
+        height: Gap.tile,
         child: !show
             ? _noArt(context)
             : QueryArtworkWidget(
           id: song.id,
           type: ArtworkType.AUDIO,
           size: 200,
-          artworkWidth: 56,
-          artworkHeight: 56,
-          artworkBorder: BorderRadius.circular(14),
+          artworkWidth: Gap.tile,
+          artworkHeight: Gap.tile,
+          artworkBorder: BorderRadius.circular(18),
           nullArtworkWidget: _noArt(context),
         ),
       ),
       ),
-      title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(
+        song.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
       subtitle: Text(
         subtitleText ?? (song.artist.isEmpty ? 'فنان غير معروف' : song.artist),
         maxLines: 1,
@@ -105,7 +119,8 @@ class SongTile extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(trailingText ?? formatDuration(song.durationMs)),
+          if (trailingText != null)
+            Text(trailingText!, style: Theme.of(context).textTheme.bodySmall),
           PopupMenuButton<String>(
             onSelected: (v) => _onMenu(context, v),
             itemBuilder: (_) => [
@@ -113,11 +128,18 @@ class SongTile extends StatelessWidget {
               const PopupMenuItem(value: 'queue', child: Text('إضافة لقائمة الانتظار')),
               const PopupMenuItem(value: 'playlist', child: Text('إضافة لقائمة تشغيل')),
               const PopupMenuItem(value: 'lyrics', child: Text('الكلمات')),
+              PopupMenuItem(
+                value: 'fav',
+                child: Text(AppSettings.favorites.value.contains(song.id)
+                    ? 'إزالة من المفضلة'
+                    : 'إضافة للمفضلة'),
+              ),
               if (onRemove != null)
                 const PopupMenuItem(value: 'remove', child: Text('إزالة من القائمة')),
             ],
           ),
         ],
+      ),
       ),
     );
   }
@@ -136,6 +158,8 @@ class SongTile extends StatelessWidget {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(builder: (_) => LyricsPage(song: song)),
         );
+      case 'fav':
+        await AppSettings.toggleFavorite(song.id);
       case 'remove':
         onRemove?.call();
     }

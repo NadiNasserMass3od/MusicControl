@@ -5,14 +5,19 @@ import '../core/settings.dart';
 import '../data/database.dart';
 import '../data/queries.dart';
 import '../main.dart';
+import 'folders_settings_page.dart';
 import 'song_tile.dart';
+import 'widgets.dart';
 import 'songs_tab.dart';
 
 class _Group {
-  _Group(this.name, this.subtitle);
+  _Group(this.name, this.subtitle, [this.path = '']);
   final String name;
   final String subtitle;
+  final String path;
   final List<Song> songs = [];
+  int subFolders = 0;
+  final Set<String> albums = {};
 }
 
 List<_Group> _groupSongs(
@@ -29,22 +34,13 @@ List<_Group> _groupSongs(
       () => _Group(k.isEmpty ? unknown : k, subtitleOf(s)),
     );
     g.songs.add(s);
+    g.albums.add(s.album);
   }
   final out = map.values.toList()..sort((a, b) => a.name.compareTo(b.name));
   return out;
 }
 
-/// Shared sort menu of albums, artists and folders.
-Widget _groupSortMenu(String by) => PopupMenuButton<String>(
-      tooltip: 'ترتيب',
-      icon: const Icon(Icons.sort_rounded),
-      initialValue: by,
-      onSelected: AppSettings.setGroupSort,
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: 'name', child: Text('الاسم')),
-        PopupMenuItem(value: 'count', child: Text('عدد الأغاني')),
-      ],
-    );
+const _groupSortOptions = {'name': 'الاسم', 'count': 'عدد الأغاني'};
 
 List<_Group> _sortGroups(List<_Group> groups, String by) {
   if (by == 'count') {
@@ -74,9 +70,14 @@ class AlbumsTab extends StatelessWidget {
           );
           return Column(
             children: [
-              ListHeader(
-                countText: '${groups.length} ألبوم',
-                sortMenu: _groupSortMenu(by),
+              SortRow(
+                options: _groupSortOptions,
+                value: by,
+                onSelected: AppSettings.setGroupSort,
+                trailing: [
+                  Text('${groups.length} ألبوم', style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(width: 12),
+                ],
               ),
               Expanded(child: _AlbumGrid(groups: groups)),
             ],
@@ -108,15 +109,21 @@ class ArtistsTab extends StatelessWidget {
           );
           return Column(
             children: [
-              ListHeader(
-                countText: '${groups.length} فنان',
-                sortMenu: _groupSortMenu(by),
+              SortRow(
+                options: _groupSortOptions,
+                value: by,
+                onSelected: AppSettings.setGroupSort,
+                trailing: [
+                  Text('${groups.length} فنان', style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(width: 12),
+                ],
               ),
               Expanded(
                 child: _GroupList(
                   groups: groups,
-                  artwork: false,
                   icon: Icons.person_outline_rounded,
+                  rail: by == 'name',
+                  metaOf: (g) => '${g.albums.length} ألبوم | ${g.songs.length} أغنية',
                 ),
               ),
             ],
@@ -127,9 +134,52 @@ class ArtistsTab extends StatelessWidget {
   }
 }
 
-/// The folders the music is in. Hidden folders (see settings) do not show.
+/// The folders the music is in. Hidden folders do not show; the three dots
+/// next to the sort open the screen that hides or shows folders.
 class FoldersTab extends StatelessWidget {
   const FoldersTab({super.key});
+
+  Widget _card(BuildContext context, String title, List<Song> songs, IconData icon) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(28),
+        onTap: songs.isEmpty
+            ? null
+            : () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => GroupPage(title: title, songs: songs),
+                  ),
+                ),
+        child: SizedBox(
+          width: 140,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 140,
+                height: 140,
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(28),
+                ),
+                child: Icon(icon, size: 56, color: scheme.onSurface),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              Text('${songs.length} أغنية', style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -143,23 +193,72 @@ class FoldersTab extends StatelessWidget {
             final parts = s.folder.split('/').where((p) => p.isNotEmpty).toList();
             final name = parts.isEmpty ? 'غير معروف' : parts.last;
             final parent = parts.length >= 2 ? parts[parts.length - 2] : '';
-            map.putIfAbsent(s.folder, () => _Group(name, parent)).songs.add(s);
+            map.putIfAbsent(s.folder, () => _Group(name, parent, s.folder)).songs.add(s);
           }
-          final groups = map.values.toList()
-            ..sort((a, b) => a.name.compareTo(b.name));
+          final groups = map.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+          for (final g in groups) {
+            if (g.path.isEmpty) continue;
+            g.subFolders = groups.where((o) => o != g && o.path.startsWith('${g.path}/')).length;
+          }
           _sortGroups(groups, by);
           return Column(
             children: [
-              ListHeader(
-                countText: '${groups.length} مجلد',
-                sortMenu: _groupSortMenu(by),
+              SortRow(
+                options: _groupSortOptions,
+                value: by,
+                onSelected: AppSettings.setGroupSort,
+                trailing: [
+                  Text('${groups.length} مجلد', style: Theme.of(context).textTheme.bodySmall),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert_rounded),
+                    onSelected: (_) => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        settings: const RouteSettings(name: '/settings/folders'),
+                        builder: (_) => const FoldersSettingsPage(),
+                      ),
+                    ),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'hide', child: Text('إخفاء المجلدات')),
+                    ],
+                  ),
+                ],
               ),
               Expanded(
                 child: _GroupList(
                   groups: groups,
-                  artwork: false,
                   icon: Icons.folder_outlined,
-                  emptyText: 'مفيش مجلدات ظاهرة. تقدر تظهرها من الإعدادات > المجلدات.',
+                  rail: by == 'name',
+                  emptyText: 'مفيش مجلدات ظاهرة. من النقط التلاتة تقدر تظهرها.',
+                  metaOf: (g) => g.subFolders > 0
+                      ? '${g.subFolders} مجلد | ${g.songs.length} أغنية'
+                      : '${g.songs.length} أغنية',
+                  header: SizedBox(
+                    height: 196,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsetsDirectional.fromSTEB(Gap.page, 12, 8, 8),
+                      children: [
+                        StreamBuilder<List<Song>>(
+                          stream: db.watchRecentSongs(),
+                          builder: (c, r) => _card(
+                            c,
+                            'أضيفت مؤخراً',
+                            r.data ?? const <Song>[],
+                            Icons.schedule_rounded,
+                          ),
+                        ),
+                        StreamBuilder<List<SongCount>>(
+                          stream: db.watchMostPlayed(),
+                          builder: (c, r) => _card(
+                            c,
+                            'الأكثر تشغيلاً',
+                            (r.data ?? const <SongCount>[]).map((e) => e.song).toList(),
+                            Icons.trending_up_rounded,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -173,61 +272,58 @@ class FoldersTab extends StatelessWidget {
 class _GroupList extends StatelessWidget {
   const _GroupList({
     required this.groups,
-    required this.artwork,
-    this.icon = Icons.person_outline_rounded,
+    required this.icon,
+    required this.metaOf,
+    this.rail = false,
+    this.header,
     this.emptyText = 'مفيش حاجة لسه',
   });
 
   final List<_Group> groups;
-  final bool artwork;
   final IconData icon;
+  final String Function(_Group g) metaOf;
+  final bool rail;
+  final Widget? header;
   final String emptyText;
 
   @override
   Widget build(BuildContext context) {
-    if (groups.isEmpty) return Center(child: Text(emptyText));
-    return ListView.builder(
-      itemCount: groups.length,
-      itemExtent: 76,
-      itemBuilder: (context, i) {
-        final g = groups[i];
-        final count = '${g.songs.length} أغنية';
-        return ListTile(
-          leading: SizedBox(
-            width: 56,
-            height: 56,
-            child: artwork
-                ? QueryArtworkWidget(
-                    id: g.songs.first.id,
-                    type: ArtworkType.AUDIO,
-                    size: 100,
-                    artworkWidth: 56,
-                    artworkHeight: 56,
-                    artworkBorder: BorderRadius.circular(14),
-                    nullArtworkWidget: const Icon(Icons.album_rounded),
-                  )
-                : Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(icon, color: Theme.of(context).colorScheme.primary),
+    final scheme = Theme.of(context).colorScheme;
+    final list = groups.isEmpty
+        ? Center(child: Text(emptyText))
+        : IndexedListView(
+            count: groups.length,
+            showRail: rail,
+            nameOf: (i) => groups[i].name,
+            itemBuilder: (context, i) {
+              final g = groups[i];
+              return Container(
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.35)),
                   ),
-          ),
-          title: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(
-            g.subtitle.isEmpty ? count : '${g.subtitle} • $count',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => GroupPage(title: g.name, songs: g.songs),
-            ),
-          ),
-        );
-      },
-    );
+                ),
+                child: ListTile(
+                  contentPadding: const EdgeInsetsDirectional.only(start: Gap.page, end: 12),
+                  leading: ArtTile(child: Icon(icon, color: scheme.onSurface)),
+                  title: Text(
+                    g.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(metaOf(g), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => GroupPage(title: g.name, songs: g.songs),
+                    ),
+                  ),
+                ),
+              );
+            },
+          );
+    if (header == null) return list;
+    return Column(children: [header!, Expanded(child: list)]);
   }
 }
 
@@ -251,7 +347,7 @@ class GroupPage extends StatelessWidget {
           ),
         ],
       ),
-      body: SongList(songs: songs),
+      body: SongList(songs: songs, rail: false),
     );
   }
 }
@@ -267,18 +363,18 @@ class _AlbumGrid extends StatelessWidget {
     if (groups.isEmpty) return const Center(child: Text('مفيش حاجة لسه'));
     final scheme = Theme.of(context).colorScheme;
     return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: const EdgeInsets.fromLTRB(Gap.page, 8, Gap.page, 16),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        mainAxisSpacing: 16,
+        mainAxisSpacing: 18,
         crossAxisSpacing: 16,
-        childAspectRatio: 0.78,
+        childAspectRatio: 0.80,
       ),
       itemCount: groups.length,
       itemBuilder: (context, i) {
         final g = groups[i];
         return InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(28),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => GroupPage(title: g.name, songs: g.songs),
@@ -296,15 +392,15 @@ class _AlbumGrid extends StatelessWidget {
                     artworkWidth: c.maxWidth,
                     artworkHeight: c.maxHeight,
                     artworkFit: BoxFit.cover,
-                    artworkBorder: BorderRadius.circular(20),
+                    artworkBorder: BorderRadius.circular(28),
                     nullArtworkWidget: Container(
                       width: c.maxWidth,
                       height: c.maxHeight,
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(28),
                       ),
-                      child: Icon(Icons.album_rounded, size: 56, color: scheme.primary),
+                      child: Icon(Icons.music_note_rounded, size: 56, color: scheme.onSurface),
                     ),
                   ),
                 ),
@@ -317,8 +413,9 @@ class _AlbumGrid extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               Text(
-                '${g.songs.length} أغنية',
+                '${g.subtitle} | ${g.songs.length} أغنية',
                 maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],

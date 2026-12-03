@@ -9,11 +9,12 @@ class TabDef {
 }
 
 const allTabs = [
+  TabDef('favorites', 'المفضلة'),
+  TabDef('folders', 'المجلدات'),
+  TabDef('playlists', 'قوائم التشغيل'),
   TabDef('songs', 'الأغاني'),
   TabDef('albums', 'الألبومات'),
   TabDef('artists', 'الفنانين'),
-  TabDef('playlists', 'قوائم التشغيل'),
-  TabDef('folders', 'المجلدات'),
   TabDef('lyrics', 'الكلمات'),
   TabDef('mostPlayed', 'الأكثر تشغيلاً'),
   TabDef('recent', 'أضيفت مؤخراً'),
@@ -33,6 +34,12 @@ class AppSettings {
   /// Order of the tabs, as the user arranged them.
   static final ValueNotifier<List<String>> tabOrder =
       ValueNotifier<List<String>>(allTabs.map((t) => t.key).toList());
+
+  /// Ids of the songs the user marked with a heart.
+  static final ValueNotifier<Set<int>> favorites = ValueNotifier<Set<int>>(<int>{});
+
+  /// Lyrics text size on the player screen.
+  static final ValueNotifier<double> lyricsFontSize = ValueNotifier<double>(22);
 
   /// Sorting: songs by 'title' | 'artist' | 'added' | 'duration',
   /// albums/artists/folders by 'name' | 'count'.
@@ -63,6 +70,11 @@ class AppSettings {
       final p = await SharedPreferences.getInstance();
       _prefs = p;
       hiddenTabs.value = (p.getStringList('hiddenTabs') ?? const <String>[]).toSet();
+      favorites.value = (p.getStringList('favorites') ?? const <String>[])
+          .map(int.tryParse)
+          .whereType<int>()
+          .toSet();
+      lyricsFontSize.value = p.getDouble('lyricsFontSize') ?? 22;
       final saved = p.getStringList('tabOrder') ?? const <String>[];
       tabOrder.value = _fullOrder(saved);
       hiddenFolders.value = (p.getStringList('hiddenFolders') ?? const <String>[]).toSet();
@@ -102,6 +114,18 @@ class AppSettings {
   static List<TabDef> get visibleTabs {
     final list = orderedTabs.where((t) => !hiddenTabs.value.contains(t.key)).toList();
     return list.isEmpty ? [allTabs.first] : list;
+  }
+
+  static Future<void> toggleFavorite(int id) async {
+    final next = {...favorites.value};
+    if (!next.remove(id)) next.add(id);
+    favorites.value = next;
+    await _prefs?.setStringList('favorites', next.map((e) => '$e').toList());
+  }
+
+  static Future<void> setLyricsFontSize(double v) async {
+    lyricsFontSize.value = v.clamp(14.0, 44.0);
+    await _prefs?.setDouble('lyricsFontSize', lyricsFontSize.value);
   }
 
   static Future<void> moveTab(int oldIndex, int newIndex) async {

@@ -37,6 +37,14 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
 
   Stream<bool> get shuffleStream => _player.shuffleModeEnabledStream;
   Stream<LoopMode> get loopStream => _player.loopModeStream;
+  Stream<double> get volumeStream => _player.volumeStream;
+  Stream<double> get speedStream => _player.speedStream;
+  double get speed => _player.speed;
+  double get volume => _player.volume;
+  Future<void> setVolume(double v) => _player.setVolume(v.clamp(0.0, 1.0));
+  Future<void> setSpeed(double v) => _player.setSpeed(v.clamp(0.5, 2.0));
+  bool get skipSilence => _player.skipSilenceEnabled;
+  Future<void> setSkipSilence(bool on) => _player.setSkipSilenceEnabled(on);
 
   Future<void> _init() async {
     await _player.setVolume(1.0);

@@ -1,7 +1,10 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 
+import 'package:on_audio_query_pluse/on_audio_query.dart';
+
 import '../main.dart';
+import 'widgets.dart';
 import 'song_picker_page.dart';
 import 'song_tile.dart' show withAudio, showMessage;
 import '../data/database.dart';
@@ -72,30 +75,108 @@ class QueuePage extends StatelessWidget {
             stream: audioHandler.playbackState,
             builder: (context, stateSnap) {
               final current = stateSnap.data?.queueIndex;
-              return ReorderableListView.builder(
-                itemCount: items.length,
-                onReorder: (oldIndex, newIndex) {
-                  if (newIndex > oldIndex) newIndex -= 1;
-                  audioHandler.moveInQueue(oldIndex, newIndex);
-                },
-                itemBuilder: (context, i) {
-                  final it = items[i];
-                  final active = i == current;
-                  return ListTile(
-                    key: ValueKey('q$i-${it.id}'),
-                    selected: active,
-                    leading: Icon(
-                      active ? Icons.equalizer_rounded : Icons.music_note_outlined,
+              final scheme = Theme.of(context).colorScheme;
+              return Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(Gap.page, 8, Gap.page, 4),
+                    child: SizedBox(
+                      height: 40,
+                      child: Row(
+                        children: [
+                          Icon(Icons.sort_rounded, color: scheme.onSurfaceVariant),
+                          const SizedBox(width: 10),
+                          Text(
+                            'ترتيب مخصص',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '${(current ?? 0) + 1}/${items.length}',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
                     ),
-                    title: Text(it.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: Text(it.artist ?? 'فنان غير معروف', maxLines: 1),
-                    onTap: () => audioHandler.skipToQueueItem(i),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => audioHandler.removeFromQueue(i),
+                  ),
+                  Expanded(
+                    child: ReorderableListView.builder(
+                      buildDefaultDragHandles: false,
+                      itemCount: items.length,
+                      onReorder: (oldIndex, newIndex) {
+                        if (newIndex > oldIndex) newIndex -= 1;
+                        audioHandler.moveInQueue(oldIndex, newIndex);
+                      },
+                      itemBuilder: (context, i) {
+                        final it = items[i];
+                        final active = i == current;
+                        final sid = it.extras?['songId'];
+                        return ReorderableDelayedDragStartListener(
+                          key: ValueKey('q$i-${it.id}'),
+                          index: i,
+                          child: ListTile(
+                            contentPadding:
+                                const EdgeInsetsDirectional.only(start: Gap.page, end: 0),
+                            leading: ArtTile(
+                              child: sid is int
+                                  ? QueryArtworkWidget(
+                                      id: sid,
+                                      type: ArtworkType.AUDIO,
+                                      size: 200,
+                                      artworkWidth: Gap.tile,
+                                      artworkHeight: Gap.tile,
+                                      artworkBorder: BorderRadius.circular(18),
+                                      nullArtworkWidget: Icon(
+                                        Icons.music_note_rounded,
+                                        color: scheme.onSurface,
+                                      ),
+                                    )
+                                  : Icon(Icons.music_note_rounded, color: scheme.onSurface),
+                            ),
+                            title: Text(
+                              it.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: active ? scheme.primary : null,
+                              ),
+                            ),
+                            subtitle: Text(
+                              it.artist ?? 'فنان غير معروف',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: active ? TextStyle(color: scheme.primary) : null,
+                            ),
+                            onTap: () => audioHandler.skipToQueueItem(i),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ReorderableDragStartListener(
+                                  index: i,
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(8),
+                                    child: Icon(Icons.drag_handle_rounded),
+                                  ),
+                                ),
+                                PopupMenuButton<String>(
+                                  onSelected: (_) => audioHandler.removeFromQueue(i),
+                                  itemBuilder: (_) => const [
+                                    PopupMenuItem(value: 'remove', child: Text('إزالة من القائمة')),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
+                  ),
+                ],
               );
             },
           );
