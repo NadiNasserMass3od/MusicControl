@@ -11,6 +11,9 @@ class Breadcrumb {
   /// The step recorded by the previous run, or null.
   static String? previous;
 
+  /// Java crash stack saved by MainActivity, or null.
+  static String? previousCrash;
+
   static const terminal = {'audio-init-done', 'play-done'};
 
   static Future<void> init() async {
@@ -18,6 +21,12 @@ class Breadcrumb {
       final dir = await getApplicationSupportDirectory();
       _file = File('${dir.path}/last_step.txt');
       if (_file!.existsSync()) previous = _file!.readAsStringSync().trim();
+      final crash = File('${dir.path}/last_crash.txt');
+      if (crash.existsSync()) {
+        final t = crash.readAsStringSync().trim();
+        previousCrash = t.length > 1800 ? t.substring(0, 1800) : t;
+        crash.deleteSync();
+      }
     } catch (_) {
       _file = null;
     }

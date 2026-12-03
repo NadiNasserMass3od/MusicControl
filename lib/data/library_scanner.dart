@@ -62,6 +62,11 @@ class LibraryScanner {
       // Skip ringtones, notifications and very short clips.
       if ((s.duration ?? 0) < 30000) continue;
       if (s.isMusic == false) continue;
+      final ext = s.data.toLowerCase();
+      if (const ['.mp4', '.mkv', '.avi', '.mov', '.3gp', '.webm', '.flv', '.wmv']
+          .any(ext.endsWith)) {
+        continue;
+      }
       var title = (s.title).trim().isEmpty ? s.displayNameWOExt : s.title;
       // No real title tag: the file name stands in, make it readable.
       if (title == s.displayNameWOExt) title = title.replaceAll('_', ' ').trim();
