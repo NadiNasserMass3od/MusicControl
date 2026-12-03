@@ -108,72 +108,6 @@ Widget rowAction(BuildContext context, IconData icon, String tip, VoidCallback? 
   );
 }
 
-/// Location chain: storage root, then each folder, with chevrons.
-class Breadcrumb extends StatelessWidget {
-  const Breadcrumb({super.key, required this.parts, this.onTap, this.trailing});
-
-  final String? trailing;
-  final List<String> parts;
-  final void Function(int index)? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final kids = <Widget>[];
-    for (var i = 0; i < parts.length; i++) {
-      final last = i == parts.length - 1;
-      if (i > 0) {
-        kids.add(Icon(Icons.chevron_right_rounded, size: 18, color: scheme.onSurfaceVariant));
-      }
-      kids.add(
-        InkWell(
-          onTap: last || onTap == null ? null : () => onTap!(i),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            child: Text(
-              parts[i],
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: last ? FontWeight.w800 : FontWeight.w600,
-                color: last ? scheme.onSurface : scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    final list = ListView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsetsDirectional.fromSTEB(Gap.page - 4, 0, 8, 0),
-      children: [Center(child: Row(children: kids))],
-    );
-    return SizedBox(
-      height: 40,
-      child: trailing == null
-          ? list
-          : Row(
-              children: [
-                Expanded(child: list),
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: Gap.page),
-                  child: Text(
-                    trailing!,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-    );
-  }
-}
-
 /// First letter used by the index rail: A-Z, an Arabic letter, or #.
 String indexLetter(String name) {
   final t = name.trim();
@@ -350,12 +284,17 @@ class SectionHeading extends StatelessWidget {
   }
 }
 
-typedef OpenDrill = void Function(String title, Widget body,
-    {VoidCallback? onPlayAll,
-    int? count,
-    List<Song>? songs,
-    List<String>? crumbs,
-    String? folderPath});
+typedef OpenDrill = void Function(
+  String title,
+  Widget body, {
+  VoidCallback? onPlayAll,
+  int? count,
+  List<Song>? songs,
+  List<Song>? favSongs,
+  String? folderPath,
+  List<String>? crumbs,
+  bool wrapList,
+});
 
 /// The folder, album, artist or playlist the user has open right now, so the
 /// search can default to it. Null when a plain list is showing.
@@ -395,10 +334,15 @@ class Selection {
 
 final Selection selection = Selection();
 
-/// Bumped on every change of [selection], so bars and rows redraw.
+/// Bumped on every change of [selection], so the top bar and the rows redraw.
 final ValueNotifier<int> selectionTick = ValueNotifier<int>(0);
 
 void selectionChanged() => selectionTick.value++;
+
+void clearSelection() {
+  selection.clear();
+  selectionChanged();
+}
 
 /// Every song picked right now: the chosen songs plus every song inside the
 /// chosen folders and their subfolders, in library order.
@@ -416,75 +360,16 @@ Future<List<Song>> selectionSongs() async {
 Future<void> playSelection(BuildContext context) async {
   final list = await selectionSongs();
   if (!context.mounted || list.isEmpty) return;
-  selection.clear();
-  selectionChanged();
+  clearSelection();
   await playFrom(context, list, 0);
-}
-
-/// Bar shown while rows are picked: close, how many, play.
-class SelectionBar extends StatelessWidget {
-  const SelectionBar({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ValueListenableBuilder<int>(
-      valueListenable: selectionTick,
-      builder: (context, _, __) {
-        if (!selection.active) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(Gap.page, 6, Gap.page, 6),
-          child: Material(
-            color: scheme.primaryContainer,
-            borderRadius: BorderRadius.circular(20),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(4, 2, 6, 2),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: tr('إلغاء'),
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () {
-                      selection.clear();
-                      selectionChanged();
-                    },
-                  ),
-                  Expanded(
-                    child: Text(
-                      tr('${selection.count} محدد'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: scheme.onPrimaryContainer,
-                      ),
-                    ),
-                  ),
-                  FilledButton.tonalIcon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                    ),
-                    onPressed: () => playSelection(context),
-                    icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                    label: Text(tr('تشغيل المحدد')),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
 }
 
 /// The folder in front of the user in the folders tab, so the hide-folders
 /// screen can list that level only. Null means the storage root.
 final ValueNotifier<String?> folderLevel = ValueNotifier<String?>(null);
 
-/// Adds every song in [songs] to favourites in one tap, then says how many
-/// were new. Used by the heart in the header of every folder or album.
+/// Adds songs to favourites in one tap, then says how many were new. It only
+/// ever takes songs: a folder is never added to favourites.
 Future<void> favoriteAll(BuildContext context, List<Song> songs) async {
   if (songs.isEmpty) {
     showMessage(context, tr('مفيش أغاني هنا'));
@@ -500,17 +385,135 @@ Future<void> favoriteAll(BuildContext context, List<Song> songs) async {
   );
 }
 
+/// One tight row at the top of a folder, album, artist or playlist: its name,
+/// how many songs, then sort, favourites and shuffle. No path, no chevrons.
+class DrillHeader extends StatelessWidget {
+  const DrillHeader({
+    super.key,
+    required this.title,
+    this.path,
+    this.countText = '',
+    this.sortOptions,
+    this.currentSort,
+    this.onSort,
+    this.onFavorite,
+    this.onShuffle,
+  });
+
+  final String title;
+
+  /// Shown instead of the title in tree view: where the folder lives.
+  final String? path;
+
+  final String countText;
+  final Map<String, String>? sortOptions;
+  final String? currentSort;
+  final void Function(String key)? onSort;
+  final VoidCallback? onFavorite;
+  final VoidCallback? onShuffle;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(Gap.page, 12, 10, 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              path ?? title,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: path == null
+                  ? const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)
+                  : TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
+            ),
+          ),
+          if (countText.isNotEmpty)
+            Text(
+              countText,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          if (sortOptions != null)
+            PopupMenuButton<String>(
+              tooltip: tr('ترتيب حسب'),
+              onSelected: onSort,
+              itemBuilder: (_) => [
+                for (final e in sortOptions!.entries)
+                  PopupMenuItem<String>(
+                    value: e.key,
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(tr(e.value))),
+                        if (e.key == currentSort) const Icon(Icons.check_rounded, size: 20),
+                      ],
+                    ),
+                  ),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                child: Icon(Icons.sort_rounded, size: 22, color: scheme.onSurface),
+              ),
+            ),
+          if (onFavorite != null)
+            rowAction(
+              context,
+              Icons.favorite_border_rounded,
+              tr('إضافة كل الأغاني للمفضلة'),
+              onFavorite,
+            ),
+          if (onShuffle != null)
+            rowAction(context, Icons.shuffle_rounded, tr('تشغيل عشوائي'), onShuffle),
+        ],
+      ),
+    );
+  }
+}
+
 class _Entry {
-  _Entry(this.title, this.body, this.play, this.count, this.songs, this.crumbs,
-      this.folderPath);
+  _Entry({
+    required this.title,
+    required this.body,
+    this.play,
+    this.count,
+    this.songs,
+    this.favSongs,
+    this.folderPath,
+    this.crumbs,
+    this.wrapList = false,
+  });
+
   final String title;
   final Widget body;
   final VoidCallback? play;
   final int? count;
+
+  /// Every song in this level: play all, shuffle, sort.
   final List<Song>? songs;
-  final List<String>? crumbs;
+
+  /// The songs the heart favourites: only the ones sitting directly in the
+  /// folder, never the ones in its subfolders.
+  final List<Song>? favSongs;
+
+  /// Set for folder levels, which keep their own sort.
   final String? folderPath;
-  int get level => crumbs?.length ?? 1;
+
+  /// Where the folder lives. Only shown in tree view.
+  final List<String>? crumbs;
+
+  /// The body is a plain song list, so this host sorts it.
+  final bool wrapList;
 }
 
 /// Lets a tab open an album, artist, folder or playlist inside its own page,
@@ -545,11 +548,22 @@ class _DrillHostState extends State<DrillHost> {
     VoidCallback? onPlayAll,
     int? count,
     List<Song>? songs,
-    List<String>? crumbs,
+    List<Song>? favSongs,
     String? folderPath,
+    List<String>? crumbs,
+    bool wrapList = false,
   }) {
-    setState(() =>
-        _stack.add(_Entry(title, body, onPlayAll, count, songs, crumbs, folderPath)));
+    setState(() => _stack.add(_Entry(
+          title: title,
+          body: body,
+          play: onPlayAll,
+          count: count,
+          songs: songs,
+          favSongs: favSongs,
+          folderPath: folderPath,
+          crumbs: crumbs,
+          wrapList: wrapList,
+        )));
     _scope();
     _level();
   }
@@ -557,16 +571,6 @@ class _DrillHostState extends State<DrillHost> {
   void _level() {
     if (!widget.folderAware) return;
     folderLevel.value = _stack.isEmpty ? null : _stack.last.folderPath;
-  }
-
-  void _popTo(int level) {
-    setState(() {
-      while (_stack.isNotEmpty && _stack.last.level > level) {
-        _stack.removeLast();
-      }
-    });
-    _scope();
-    _level();
   }
 
   void _pop() {
@@ -589,26 +593,8 @@ class _DrillHostState extends State<DrillHost> {
   }
 
   Widget _bodyFor(_Entry top) {
-    final songs = top.songs;
-    if (top.crumbs != null || songs == null) return top.body;
-    return ValueListenableBuilder<String>(
-      valueListenable: AppSettings.songSort,
-      builder: (context, globalBy, _) =>
-          ValueListenableBuilder<Map<String, String>>(
-        valueListenable: AppSettings.folderSorts,
-        builder: (context, sorts, _) {
-          final by = top.folderPath == null
-              ? globalBy
-              : (sorts[top.folderPath] ?? globalBy);
-          return SongList(songs: SongsTab.sorted(songs, by));
-        },
-      ),
-    );
-  }
-
-  Widget _sortRow(BuildContext context, _Entry top) {
-    final songs = top.songs;
-    if (songs == null) return const SizedBox.shrink();
+    if (!top.wrapList) return top.body;
+    final songs = top.songs ?? const <Song>[];
     final path = top.folderPath;
     return ValueListenableBuilder<String>(
       valueListenable: AppSettings.songSort,
@@ -617,34 +603,46 @@ class _DrillHostState extends State<DrillHost> {
         valueListenable: AppSettings.folderSorts,
         builder: (context, sorts, _) {
           final by = path == null ? globalBy : (sorts[path] ?? globalBy);
-          return SortRow(
-            label: tr(songSortOptions[by] ?? ''),
-            countText: '',
-            options: songSortOptions,
-            current: by,
-            onPick: path == null
-                ? AppSettings.setSongSort
-                : (k) => AppSettings.setFolderSort(path, k),
-            actions: [
-              rowAction(
-                context,
-                Icons.favorite_border_rounded,
-                tr('إضافة كل الأغاني للمفضلة'),
-                songs.isEmpty ? null : () => favoriteAll(context, songs),
-              ),
-              rowAction(
-                context,
-                Icons.shuffle_rounded,
-                tr('تشغيل عشوائي'),
-                songs.isEmpty ? null : () => playFrom(context, [...songs]..shuffle(), 0),
-              ),
-            ],
-          );
+          return SongList(songs: SongsTab.sorted(songs, by));
         },
       ),
     );
   }
 
+  Widget _header(BuildContext context, _Entry top) {
+    final songs = top.songs;
+    final path = top.folderPath;
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppSettings.foldersTree,
+      builder: (context, _, __) => ValueListenableBuilder<String>(
+      valueListenable: AppSettings.songSort,
+      builder: (context, globalBy, _) =>
+          ValueListenableBuilder<Map<String, String>>(
+        valueListenable: AppSettings.folderSorts,
+        builder: (context, sorts, _) {
+          final by = path == null ? globalBy : (sorts[path] ?? globalBy);
+          final favs = top.favSongs ?? songs ?? const <Song>[];
+          final crumbs = top.crumbs;
+          final tree = AppSettings.foldersTree.value;
+          return DrillHeader(
+            title: top.title,
+            path: tree && crumbs != null && crumbs.isNotEmpty ? crumbs.join(' \u203a ') : null,
+            countText: top.count == null ? '' : tr('${top.count} أغنية'),
+            sortOptions: songs == null ? null : songSortOptions,
+            currentSort: by,
+            onSort: path == null
+                ? AppSettings.setSongSort
+                : (k) => AppSettings.setFolderSort(path, k),
+            onFavorite: favs.isEmpty ? null : () => favoriteAll(context, favs),
+            onShuffle: (songs == null || songs.isEmpty)
+                ? null
+                : () => playFrom(context, [...songs]..shuffle(), 0),
+          );
+        },
+      ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -658,12 +656,7 @@ class _DrillHostState extends State<DrillHost> {
           ? widget.builder(context, _open)
           : Column(
               children: [
-                Breadcrumb(
-                  parts: [tr('التخزين الداخلي'), ...(top.crumbs ?? [top.title])],
-                  trailing: top.count == null ? null : tr('${top.count} أغنية'),
-                  onTap: _popTo,
-                ),
-                _sortRow(context, top),
+                _header(context, top),
                 Expanded(child: _bodyFor(top)),
               ],
             ),

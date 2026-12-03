@@ -52,6 +52,7 @@ class SongTile extends StatelessWidget {
     this.subtitleText,
     this.onRemove,
     this.selected = false,
+    this.selecting = false,
     this.onLongPress,
   });
 
@@ -69,6 +70,9 @@ class SongTile extends StatelessWidget {
 
   /// Ticked while the user is picking several rows.
   final bool selected;
+
+  /// True while rows are being picked at all, so every row shows its box.
+  final bool selecting;
 
   /// Long press starts picking rows.
   final VoidCallback? onLongPress;
@@ -99,11 +103,15 @@ class SongTile extends StatelessWidget {
       onLongPress: onLongPress,
       selected: selected,
       selectedTileColor: scheme.primary.withValues(alpha: 0.08),
-      leading: selected
+      leading: selected || selecting
           ? SizedBox(
               width: Gap.tile,
               height: Gap.tile,
-              child: Icon(Icons.check_circle_rounded, size: 30, color: scheme.primary),
+              child: Icon(
+                selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                size: 26,
+                color: selected ? scheme.primary : scheme.outline,
+              ),
             )
           : ValueListenableBuilder<bool>(
         valueListenable: AppSettings.showArtwork,

@@ -45,6 +45,7 @@ class PlaylistsTab extends StatelessWidget {
                       songs: snap.data ?? <Song>[],
                       emptyText: tr('القائمة فاضية. ضيف أغاني من قايمة ⋮ جنب أي أغنية.'),
                       onRemove: (s) => db.removeFromPlaylist(p.id, s.id),
+                      selectable: false,
                     ),
                   ),
                   onPlayAll: () async {
@@ -119,6 +120,7 @@ class PlaylistPage extends StatelessWidget {
             songs: songs,
             emptyText: tr('القائمة فاضية. ضيف أغاني من قايمة ⋮ جنب أي أغنية.'),
             onRemove: (s) => db.removeFromPlaylist(id, s.id),
+            selectable: false,
           ),
         );
       },

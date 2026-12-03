@@ -3,7 +3,6 @@ import '../core/i18n.dart';
 
 import 'package:flutter/material.dart';
 
-import '../core/breadcrumb.dart';
 import '../core/settings.dart';
 import '../data/library_scanner.dart';
 import '../data/lyrics_indexer.dart';
@@ -13,7 +12,7 @@ import 'library_tabs.dart';
 import 'playlists_tab.dart';
 import 'lyrics_tab.dart';
 import 'search_tab.dart';
-import 'widgets.dart' show searchScope, folderLevel;
+import 'widgets.dart';
 import 'settings_page.dart';
 import 'songs_tab.dart';
 import 'folders_settings_page.dart';
@@ -188,6 +187,68 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
+  AppBar _mainBar(BuildContext context, List<TabDef> tabs) {
+    final scheme = Theme.of(context).colorScheme;
+    return AppBar(
+      title: Text(tr('مشغل الموسيقى')),
+      actions: [
+        IconButton(
+          tooltip: tr('بحث'),
+          icon: Icon(Icons.search_outlined),
+          onPressed: _openSearch,
+        ),
+        _TabMenu(
+          tabs: tabs,
+          onRefresh: _rescan,
+          onSettings: _openSettings,
+          onHideFolders: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              settings: RouteSettings(name: '/settings/folders'),
+              builder: (_) => FoldersSettingsPage(levelPath: folderLevel.value),
+            ),
+          ),
+        ),
+      ],
+      bottom: TabBar(
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        dividerColor: Colors.transparent,
+        indicatorSize: TabBarIndicatorSize.label,
+        labelPadding: EdgeInsets.symmetric(horizontal: 12),
+        labelStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        unselectedLabelStyle: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        unselectedLabelColor: scheme.onSurfaceVariant,
+        tabs: [for (final t in tabs) Tab(text: t.title, height: 48)],
+      ),
+    );
+  }
+
+  /// While rows are picked this takes over the whole top bar: close, how many,
+  /// play. The tab strip goes away with it, like Samsung Music.
+  AppBar _selectionBar(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AppBar(
+      backgroundColor: scheme.surface,
+      leading: IconButton(
+        tooltip: tr('إلغاء'),
+        icon: const Icon(Icons.close_rounded),
+        onPressed: clearSelection,
+      ),
+      title: Text(
+        tr('${selection.count} محدد'),
+        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: scheme.onSurface),
+      ),
+      actions: [
+        IconButton(
+          tooltip: tr('تشغيل المحدد'),
+          icon: const Icon(Icons.play_arrow_rounded, size: 30),
+          onPressed: () => playSelection(context),
+        ),
+        const SizedBox(width: 8),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_allowed == null) {
@@ -201,61 +262,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         builder: (context, _, __) {
           final tabs = AppSettings.visibleTabs;
           final scheme = Theme.of(context).colorScheme;
-          return DefaultTabController(
-            key: ValueKey(tabs.map((t) => t.key).join(',')),
-            length: tabs.length,
-            child: Scaffold(
-              appBar: AppBar(
-                title: Text(tr('مشغل الموسيقى')),
-                actions: [
-                  IconButton(
-                    tooltip: tr('بحث'),
-                    icon: Icon(Icons.search_outlined),
-                    onPressed: _openSearch,
-                  ),
-                  _TabMenu(
-                    tabs: tabs,
-                    onRefresh: _rescan,
-                    onSettings: _openSettings,
-                    onHideFolders: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        settings: RouteSettings(name: '/settings/folders'),
-                        builder: (_) => FoldersSettingsPage(levelPath: folderLevel.value),
+          return ValueListenableBuilder<int>(
+            valueListenable: selectionTick,
+            builder: (context, _, __) => DefaultTabController(
+              key: ValueKey(tabs.map((t) => t.key).join(',')),
+              length: tabs.length,
+              child: Scaffold(
+                appBar: selection.active ? _selectionBar(context) : _mainBar(context, tabs),
+                bottomNavigationBar: MiniPlayer(),
+                body: Column(
+                  children: [
+                    _Notices(),
+                    Expanded(
+                      child: Material(
+                        color: scheme.surfaceContainerLowest,
+                        borderRadius: BorderRadius.circular(28),
+                        clipBehavior: Clip.antiAlias,
+                        child: TabBarView(
+                          children: [
+                            for (final t in tabs)
+                              KeyedSubtree(key: ValueKey(t.key), child: _tabBody(t.key)),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
-                bottom: TabBar(
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  dividerColor: Colors.transparent,
-                  indicatorSize: TabBarIndicatorSize.label,
-                  labelPadding: EdgeInsets.symmetric(horizontal: 12),
-                  labelStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                  unselectedLabelStyle: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                  unselectedLabelColor: scheme.onSurfaceVariant,
-                  tabs: [for (final t in tabs) Tab(text: t.title, height: 48)],
+                    SizedBox(height: 8),
+                  ],
                 ),
-              ),
-              bottomNavigationBar: MiniPlayer(),
-              body: Column(
-                children: [
-                  _Notices(),
-                  Expanded(
-                    child: Material(
-                      color: scheme.surfaceContainerLowest,
-                      borderRadius: BorderRadius.circular(28),
-                      clipBehavior: Clip.antiAlias,
-                      child: TabBarView(
-                        children: [
-                          for (final t in tabs)
-                            KeyedSubtree(key: ValueKey(t.key), child: _tabBody(t.key)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: 8),
-                ],
               ),
             ),
           );
@@ -265,52 +298,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 }
 
-/// Messages at the top: audio service failure, or the step the app was at
-/// when the previous run was killed.
-class _Notices extends StatefulWidget {
+/// The audio service failure, when there is one.
+class _Notices extends StatelessWidget {
   const _Notices();
 
   @override
-  State<_Notices> createState() => _NoticesState();
-}
-
-class _NoticesState extends State<_Notices> {
-  bool _hidePrevious = false;
-
-  @override
   Widget build(BuildContext context) {
-    final prev = Breadcrumb.unfinishedStep;
-    final crash = Breadcrumb.previousCrash;
-    final step = [if (prev != null) prev, if (crash != null) crash].join('\n\n');
-    return Column(
-      children: [
-        ValueListenableBuilder<String?>(
-          valueListenable: audioError,
-          builder: (context, err, _) => err == null
-              ? SizedBox.shrink()
-              : MaterialBanner(
-                  content: SelectableText(err),
-                  actions: [
-                    TextButton(
-                      onPressed: () => ensureAudio().catchError((Object _) {}),
-                      child: Text(tr('إعادة المحاولة')),
-                    ),
-                  ],
+    return ValueListenableBuilder<String?>(
+      valueListenable: audioError,
+      builder: (context, err, _) => err == null
+          ? const SizedBox.shrink()
+          : MaterialBanner(
+              content: SelectableText(err),
+              actions: [
+                TextButton(
+                  onPressed: () => ensureAudio().catchError((Object _) {}),
+                  child: Text(tr('إعادة المحاولة')),
                 ),
-        ),
-        if ((prev != null || Breadcrumb.previousCrash != null) && !_hidePrevious)
-          MaterialBanner(
-            content: SelectableText(
-              tr('المرة اللي فاتت التطبيق اتقفل بعد الخطوة: $step'),
+              ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => setState(() => _hidePrevious = true),
-                child: Text(tr('إخفاء')),
-              ),
-            ],
-          ),
-      ],
     );
   }
 }

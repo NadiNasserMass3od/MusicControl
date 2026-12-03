@@ -4,7 +4,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/messages.dart';
 import 'core/mini_route_watch.dart';
 import 'ui/mini_player.dart';
-import 'ui/widgets.dart' show SelectionBar;
 import 'core/settings.dart';
 import 'ui/home_page.dart';
 
@@ -47,9 +46,6 @@ class MusicControlApp extends StatelessWidget {
             return Column(
               children: [
                 Expanded(child: content),
-                // Rows picked with a long press are played from here, so the
-                // bar sits above the mini player on every screen.
-                const SelectionBar(),
                 if (show)
                   Material(
                     color: Theme.of(context).scaffoldBackgroundColor,

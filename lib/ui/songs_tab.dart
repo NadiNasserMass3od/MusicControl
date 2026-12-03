@@ -19,12 +19,16 @@ class SongList extends StatelessWidget {
     this.emptyText = 'مفيش أغاني لسه',
     this.onRemove,
     this.rail = false,
+    this.selectable = true,
   });
 
   final List<Song> songs;
   final String emptyText;
   final void Function(Song song)? onRemove;
   final bool rail;
+
+  /// Long press picks rows. Off on screens that have no selection bar.
+  final bool selectable;
 
   @override
   Widget build(BuildContext context) {
@@ -47,12 +51,15 @@ class SongList extends StatelessWidget {
                 return SongTile(
                   song: song,
                   selected: selection.hasSong(song.id),
-                  onLongPress: () {
-                    selection.toggleSong(song.id);
-                    selectionChanged();
-                  },
+                  selecting: selectable && selection.active,
+                  onLongPress: selectable
+                      ? () {
+                          selection.toggleSong(song.id);
+                          selectionChanged();
+                        }
+                      : null,
                   onTap: () {
-                    if (selection.active) {
+                    if (selectable && selection.active) {
                       selection.toggleSong(song.id);
                       selectionChanged();
                       return;

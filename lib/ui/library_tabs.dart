@@ -31,9 +31,12 @@ String treeRootOfPaths(List<String> folders) {
 String treeRootOf(List<Song> all) =>
     treeRootOfPaths([for (final s in all) s.folder]);
 
+/// Where a folder lives, from the storage root down, for the tree view.
 List<String> _crumbsOf(String path) {
   var parts = path.split('/').where((p) => p.isNotEmpty).toList();
-  if (parts.length > 2 && parts[0] == 'storage') parts = parts.sublist(parts[1] == 'emulated' ? 3 : 2);
+  if (parts.length > 2 && parts[0] == 'storage') {
+    parts = parts.sublist(parts[1] == 'emulated' ? 3 : 2);
+  }
   return parts.isEmpty ? [path] : parts;
 }
 
@@ -181,50 +184,6 @@ class ArtistsTab extends StatelessWidget {
 class FoldersTab extends StatelessWidget {
   const FoldersTab({super.key});
 
-  Widget _card(BuildContext context, OpenDrill open, String title, List<Song> songs, IconData icon) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: EdgeInsetsDirectional.only(end: 14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(28),
-        onTap: songs.isEmpty
-            ? null
-            : () => open(
-                  title,
-                  SongList(songs: songs),
-                  onPlayAll: () => playFrom(context, songs, 0),
-                  count: songs.length,
-                  songs: songs,
-                ),
-        child: SizedBox(
-          width: 140,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: Icon(icon, size: 56, color: scheme.onSurface),
-              ),
-              SizedBox(height: 8),
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              Text(tr('${songs.length} أغنية'), style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return DrillHost(folderAware: true, builder: (context, open) => _build(context, open));
@@ -251,7 +210,6 @@ class FoldersTab extends StatelessWidget {
           _sortGroups(groups, by);
           return Column(
             children: [
-              Breadcrumb(parts: [tr('التخزين الداخلي')]),
               SortRow(
                 label: tr(groupSortOptions[by] ?? ''),
                 countText: tr('${groups.length} مجلد'),
@@ -259,12 +217,6 @@ class FoldersTab extends StatelessWidget {
                 current: by,
                 onPick: AppSettings.setGroupSort,
                 actions: [
-                  rowAction(
-                    context,
-                    Icons.favorite_border_rounded,
-                    tr('إضافة كل الأغاني للمفضلة'),
-                    () => favoriteAll(context, [for (final g in groups) ...g.songs]),
-                  ),
                   rowAction(
                     context,
                     Icons.shuffle_rounded,
@@ -294,8 +246,9 @@ class FoldersTab extends StatelessWidget {
                       onPlayAll: () => playFrom(context, desc, 0),
                       count: desc.length,
                       songs: desc,
-                      crumbs: _crumbsOf(g.path),
+                      favSongs: g.songs,
                       folderPath: g.path,
+                      crumbs: _crumbsOf(g.path),
                     );
                   },
                   open: open,
@@ -353,6 +306,7 @@ class _GroupList extends StatelessWidget {
             itemBuilder: (context, i) {
               final g = groups[i];
               final picked = selectable && selection.hasFolder(g.path);
+              final picking = selectable && selection.active;
               return Container(
                 decoration: BoxDecoration(
                   border: Border(
@@ -363,8 +317,16 @@ class _GroupList extends StatelessWidget {
                   contentPadding: EdgeInsetsDirectional.only(start: Gap.page, end: 12),
                   selected: picked,
                   selectedTileColor: scheme.primary.withValues(alpha: 0.08),
-                  leading: picked
-                      ? Icon(Icons.check_circle_rounded, size: 30, color: scheme.primary)
+                  leading: picking
+                      ? SizedBox(
+                          width: Gap.tile,
+                          height: Gap.tile,
+                          child: Icon(
+                            picked ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                            size: 26,
+                            color: picked ? scheme.primary : scheme.outline,
+                          ),
+                        )
                       : ArtTile(child: Icon(icon, color: scheme.onSurface)),
                   title: Text(
                     g.name,
@@ -395,7 +357,7 @@ class _GroupList extends StatelessWidget {
                       onPlayAll: () => playFrom(context, g.songs, 0),
                       count: g.songs.length,
                       songs: g.songs,
-                      crumbs: g.path.isEmpty ? null : _crumbsOf(g.path),
+                      wrapList: true,
                     );
                   },
                 ),
@@ -428,7 +390,7 @@ class GroupPage extends StatelessWidget {
           ),
         ],
       ),
-      body: SongList(songs: songs, rail: false),
+      body: SongList(songs: songs, rail: false, selectable: false),
     );
   }
 }
@@ -461,8 +423,9 @@ class _AlbumGrid extends StatelessWidget {
             g.name,
             SongList(songs: g.songs),
             onPlayAll: () => playFrom(context, g.songs, 0),
-                    count: g.songs.length,
-                    songs: g.songs,
+            count: g.songs.length,
+            songs: g.songs,
+            wrapList: true,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -561,8 +524,20 @@ class _FolderLevel extends StatelessWidget {
                       contentPadding: EdgeInsetsDirectional.only(start: Gap.page, end: 12),
                       selected: selection.hasFolder('$prefix$name'),
                       selectedTileColor: scheme.primary.withValues(alpha: 0.08),
-                      leading: selection.hasFolder('$prefix$name')
-                          ? Icon(Icons.check_circle_rounded, size: 30, color: scheme.primary)
+                      leading: selection.active
+                          ? SizedBox(
+                              width: Gap.tile,
+                              height: Gap.tile,
+                              child: Icon(
+                                selection.hasFolder('$prefix$name')
+                                    ? Icons.check_circle_rounded
+                                    : Icons.radio_button_unchecked,
+                                size: 26,
+                                color: selection.hasFolder('$prefix$name')
+                                    ? scheme.primary
+                                    : scheme.outline,
+                              ),
+                            )
                           : ArtTile(child: Icon(Icons.folder_outlined, color: scheme.onSurface)),
                       title: Text(
                         name,
@@ -591,8 +566,12 @@ class _FolderLevel extends StatelessWidget {
                           onPlayAll: () => playFrom(context, subs[name]!, 0),
                           count: subs[name]!.length,
                           songs: subs[name]!,
-                          crumbs: _crumbsOf('$prefix$name'),
+                          favSongs: [
+                            for (final s in all)
+                              if (s.folder == '$prefix$name') s,
+                          ],
                           folderPath: '$prefix$name',
+                          crumbs: _crumbsOf('$prefix$name'),
                         );
                       },
                     ),
@@ -601,6 +580,7 @@ class _FolderLevel extends StatelessWidget {
                   SongTile(
                     song: shown[i],
                     selected: selection.hasSong(shown[i].id),
+                    selecting: selection.active,
                     onLongPress: () {
                       selection.toggleSong(shown[i].id);
                       selectionChanged();
