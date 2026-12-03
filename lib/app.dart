@@ -61,7 +61,6 @@ class MusicControlApp extends StatelessWidget {
         unselectedLabelColor: scheme.onSurface.withValues(alpha: 0.7),
         labelStyle: const TextStyle(fontWeight: FontWeight.w700),
         labelPadding: const EdgeInsets.symmetric(horizontal: 18),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
