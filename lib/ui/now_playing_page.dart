@@ -98,6 +98,11 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                 title: Text(tr('بعد $m دقيقة')),
                 onTap: () => Navigator.pop(c, m),
               ),
+            ListTile(
+              leading: Icon(Icons.edit_outlined),
+              title: Text(tr('مدة مخصصة')),
+              onTap: () => Navigator.pop(c, -1),
+            ),
             if (audioHandler.sleepUntil.value != null)
               ListTile(
                 leading: Icon(Icons.timer_off_outlined),
@@ -109,6 +114,35 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
       ),
     );
     if (choice == null) return;
+    if (choice == -1) {
+      if (!mounted) return;
+      final ctrl = TextEditingController();
+      final typed = await showDialog<int>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tr('مؤقت النوم بالدقايق')),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(hintText: tr('عدد الدقايق')),
+            onSubmitted: (v) => Navigator.pop(c, int.tryParse(v.trim())),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('إلغاء'))),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, int.tryParse(ctrl.text.trim())),
+              child: Text(tr('تأكيد')),
+            ),
+          ],
+        ),
+      );
+      ctrl.dispose();
+      if (typed == null || typed <= 0) return;
+      audioHandler.setSleepTimer(Duration(minutes: typed));
+      if (mounted) showMessage(context, tr('الموسيقى هتقف بعد $typed دقيقة'));
+      return;
+    }
     audioHandler.setSleepTimer(choice == 0 ? null : Duration(minutes: choice));
     if (mounted) {
       showMessage(

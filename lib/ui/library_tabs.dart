@@ -10,6 +10,23 @@ import 'song_tile.dart';
 import 'widgets.dart';
 import 'songs_tab.dart';
 
+/// Top of the folder tree: the phone's storage root when the songs live there.
+String _treeRoot(List<Song> all) {
+  const std = '/storage/emulated/0';
+  if (all.isEmpty) return std;
+  if (all.every((s) => s.folder == std || s.folder.startsWith('$std/'))) return std;
+  var common = all.first.folder.split('/');
+  for (final s in all) {
+    final p = s.folder.split('/');
+    var i = 0;
+    while (i < common.length && i < p.length && common[i] == p[i]) {
+      i++;
+    }
+    common = common.sublist(0, i);
+  }
+  return common.join('/');
+}
+
 List<String> _crumbsOf(String path) {
   var parts = path.split('/').where((p) => p.isNotEmpty).toList();
   if (parts.length > 2 && parts[0] == 'storage') parts = parts.sublist(parts[1] == 'emulated' ? 3 : 2);
@@ -238,6 +255,15 @@ class FoldersTab extends StatelessWidget {
                 current: by,
                 onPick: AppSettings.setGroupSort,
                 actions: [
+                  ValueListenableBuilder<bool>(
+                    valueListenable: AppSettings.foldersTree,
+                    builder: (context, tree, _) => rowAction(
+                      context,
+                      tree ? Icons.view_list_rounded : Icons.account_tree_outlined,
+                      tree ? tr('عرض مسطح') : tr('عرض شجرة'),
+                      () => AppSettings.setFoldersTree(!tree),
+                    ),
+                  ),
                   rowAction(
                     context,
                     Icons.favorite_border_rounded,
@@ -261,7 +287,11 @@ class FoldersTab extends StatelessWidget {
                 ],
               ),
               Expanded(
-                child: _GroupList(
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: AppSettings.foldersTree,
+                  builder: (context, tree, _) => tree
+                      ? _FolderLevel(path: _treeRoot(snap.data ?? <Song>[]), all: snap.data ?? <Song>[], open: open)
+                      : _GroupList(
                   groups: groups,
                   icon: Icons.folder_outlined,
                   onGroupTap: (g) {
@@ -282,6 +312,7 @@ class FoldersTab extends StatelessWidget {
                   rail: by == 'name',
                   emptyText: tr('مفيش مجلدات ظاهرة. من النقط التلاتة تقدر تظهرها.'),
                   metaOf: (g) => tr('${g.subFolders} مجلد | ${g.songs.length} أغنية'),
+                ),
                 ),
               ),
             ],

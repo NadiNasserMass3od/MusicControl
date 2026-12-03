@@ -77,6 +77,9 @@ class AppSettings {
   static Set<int> lyricsChecked = <int>{};
 
   /// Search in the lyrics too from the main search box.
+  /// Folders tab: true = tree (level by level), false = flat list of every folder.
+  static final ValueNotifier<bool> foldersTree = ValueNotifier<bool>(false);
+
   static final ValueNotifier<bool> searchLyrics = ValueNotifier<bool>(true);
 
   /// Show the artwork next to songs.
@@ -108,6 +111,7 @@ class AppSettings {
       songSort.value = p.getString('songSort') ?? 'title';
       groupSort.value = p.getString('groupSort') ?? 'name';
       searchLyrics.value = p.getBool('searchLyrics') ?? true;
+      foldersTree.value = p.getBool('foldersTree') ?? false;
       showArtwork.value = p.getBool('showArtwork') ?? true;
       showMiniPlayer.value = p.getBool('showMiniPlayer') ?? true;
       themeMode.value = p.getString('themeMode') ?? 'light';
@@ -204,6 +208,11 @@ class AppSettings {
   }
 
   static SharedPreferences? get prefs => _prefs;
+
+  static Future<void> setFoldersTree(bool v) async {
+    foldersTree.value = v;
+    await _prefs?.setBool('foldersTree', v);
+  }
 
   static Future<void> setSearchLyrics(bool v) async {
     searchLyrics.value = v;
