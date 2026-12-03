@@ -16,6 +16,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
   final AudioPlayer _player = AudioPlayer();
 
   Future<void> _init() async {
+    await _player.setVolume(1.0);
     final session = await AudioSession.instance;
     await session.configure(const AudioSessionConfiguration.music());
 
