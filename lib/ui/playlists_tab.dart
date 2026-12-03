@@ -19,7 +19,7 @@ class PlaylistsTab extends StatelessWidget {
         return ListView(
           children: [
             ListTile(
-              leading: const Icon(Icons.add),
+              leading: const Icon(Icons.add_rounded),
               title: const Text('قائمة تشغيل جديدة'),
               onTap: () async {
                 final name = await askPlaylistName(context);
@@ -28,7 +28,7 @@ class PlaylistsTab extends StatelessWidget {
             ),
             for (final p in lists)
               ListTile(
-                leading: const Icon(Icons.queue_music),
+                leading: const Icon(Icons.queue_music_rounded),
                 title: Text(p.name),
                 subtitle: Text('${p.count} أغنية'),
                 onTap: () => Navigator.of(context).push(
@@ -94,7 +94,7 @@ class PlaylistPage extends StatelessWidget {
             actions: [
               IconButton(
                 tooltip: 'تشغيل الكل',
-                icon: const Icon(Icons.play_arrow),
+                icon: const Icon(Icons.play_arrow_rounded),
                 onPressed: songs.isEmpty ? null : () => playFrom(context, songs, 0),
               ),
             ],

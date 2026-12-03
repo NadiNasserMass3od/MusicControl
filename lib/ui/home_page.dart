@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/breadcrumb.dart';
+import '../core/settings.dart';
 import '../data/library_scanner.dart';
 import '../main.dart';
 import 'mini_player.dart';
 import 'library_tabs.dart';
 import 'playlists_tab.dart';
+import 'lyrics_tab.dart';
 import 'search_tab.dart';
+import 'settings_page.dart';
 import 'songs_tab.dart';
 
 class HomePage extends StatefulWidget {
@@ -28,15 +31,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _askedBefore = false;
   bool _blocked = false;
 
-  static const _tabs = [
-    'الأغاني',
-    'الألبومات',
-    'الفنانين',
-    'قوائم التشغيل',
-    'الأكثر تشغيلاً',
-    'أضيفت مؤخراً',
-    'بحث',
-  ];
+  static Widget _tabBody(String key) => switch (key) {
+        'songs' => const SongsTab(),
+        'albums' => const AlbumsTab(),
+        'artists' => const ArtistsTab(),
+        'playlists' => const PlaylistsTab(),
+        'lyrics' => const LyricsTab(),
+        'mostPlayed' => const MostPlayedTab(),
+        'recent' => const RecentTab(),
+        _ => const SearchTab(),
+      };
+
+  void _openSearch() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('بحث')),
+          body: const SearchTab(autofocus: true),
+        ),
+      ),
+    );
+  }
+
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
+    );
+  }
 
   @override
   void initState() {
@@ -135,7 +156,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.library_music, size: 64),
+              const Icon(Icons.library_music_rounded, size: 64),
               const SizedBox(height: 16),
               Text(message, textAlign: TextAlign.center),
               const SizedBox(height: 16),
@@ -164,53 +185,63 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_allowed == false) return _permissionScreen();
-    return DefaultTabController(
-      length: _tabs.length,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('مشغل الموسيقى'),
-          actions: [
-            if (_scanning)
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+    return ValueListenableBuilder<Set<String>>(
+      valueListenable: AppSettings.hiddenTabs,
+      builder: (context, _, __) {
+        final tabs = AppSettings.visibleTabs;
+        return DefaultTabController(
+          key: ValueKey(tabs.map((t) => t.key).join(',')),
+          length: tabs.length,
+          child: Scaffold(
+            appBar: AppBar(
+              title: const Text('مشغل الموسيقى'),
+              actions: [
+                IconButton(
+                  tooltip: 'بحث',
+                  icon: const Icon(Icons.search_rounded),
+                  onPressed: _openSearch,
                 ),
-              )
-            else
-              IconButton(
-                tooltip: 'تحديث المكتبة',
-                icon: const Icon(Icons.refresh),
-                onPressed: _rescan,
-              ),
-          ],
-          bottom: TabBar(
-            isScrollable: true,
-            tabs: [for (final t in _tabs) Tab(text: t)],
-          ),
-        ),
-        bottomNavigationBar: const MiniPlayer(),
-        body: Column(
-          children: [
-            const _Notices(),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  const SongsTab(),
-                  const AlbumsTab(),
-                  const ArtistsTab(),
-                  const PlaylistsTab(),
-                  const MostPlayedTab(),
-                  const RecentTab(),
-                  const SearchTab(),
-                ],
+                if (_scanning)
+                  const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                else
+                  IconButton(
+                    tooltip: 'تحديث المكتبة',
+                    icon: const Icon(Icons.refresh_rounded),
+                    onPressed: _rescan,
+                  ),
+                IconButton(
+                  tooltip: 'الإعدادات',
+                  icon: const Icon(Icons.tune_rounded),
+                  onPressed: _openSettings,
+                ),
+              ],
+              bottom: TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                tabs: [for (final t in tabs) Tab(text: t.title)],
               ),
             ),
-          ],
-        ),
-      ),
+            bottomNavigationBar: const MiniPlayer(),
+            body: Column(
+              children: [
+                const _Notices(),
+                Expanded(
+                  child: TabBarView(
+                    children: [for (final t in tabs) _tabBody(t.key)],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

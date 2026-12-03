@@ -1,0 +1,106 @@
+import 'package:flutter/material.dart';
+
+import '../core/settings.dart';
+
+/// What the app shows. Every choice is saved right away.
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('الإعدادات')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          const _Header('الأقسام الظاهرة'),
+          ValueListenableBuilder<Set<String>>(
+            valueListenable: AppSettings.hiddenTabs,
+            builder: (context, hidden, _) => _Group(
+              children: [
+                for (final t in allTabs)
+                  SwitchListTile(
+                    title: Text(t.title),
+                    value: !hidden.contains(t.key),
+                    onChanged: (v) => AppSettings.setTabHidden(t.key, !v),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          const _Header('البحث'),
+          _Group(
+            children: [
+              ValueListenableBuilder<bool>(
+                valueListenable: AppSettings.searchLyrics,
+                builder: (context, v, _) => SwitchListTile(
+                  title: const Text('البحث في كلمات الأغاني'),
+                  subtitle: const Text(
+                    'صندوق البحث يدور في الاسم والفنان والألبوم وكمان في الكلمات المحفوظة',
+                  ),
+                  value: v,
+                  onChanged: AppSettings.setSearchLyrics,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          const _Header('الشكل'),
+          _Group(
+            children: [
+              ValueListenableBuilder<bool>(
+                valueListenable: AppSettings.showArtwork,
+                builder: (context, v, _) => SwitchListTile(
+                  title: const Text('صور الأغاني والألبومات'),
+                  value: v,
+                  onChanged: AppSettings.setShowArtwork,
+                ),
+              ),
+              ValueListenableBuilder<bool>(
+                valueListenable: AppSettings.showMiniPlayer,
+                builder: (context, v, _) => SwitchListTile(
+                  title: const Text('المشغل المصغر تحت'),
+                  value: v,
+                  onChanged: AppSettings.setShowMiniPlayer,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+            ),
+      ),
+    );
+  }
+}
+
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: children),
+    );
+  }
+}

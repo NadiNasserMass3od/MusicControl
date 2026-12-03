@@ -100,9 +100,9 @@ class _GroupList extends StatelessWidget {
                     artworkWidth: 48,
                     artworkHeight: 48,
                     artworkBorder: BorderRadius.circular(6),
-                    nullArtworkWidget: const Icon(Icons.album),
+                    nullArtworkWidget: const Icon(Icons.album_rounded),
                   )
-                : const Icon(Icons.person),
+                : const Icon(Icons.person_rounded),
           ),
           title: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text(
@@ -136,7 +136,7 @@ class GroupPage extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'تشغيل الكل',
-            icon: const Icon(Icons.play_arrow),
+            icon: const Icon(Icons.play_arrow_rounded),
             onPressed: () => playFrom(context, songs, 0),
           ),
         ],

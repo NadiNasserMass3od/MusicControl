@@ -58,6 +58,11 @@ class Lyrics extends Table {
   IntColumn get fetchedAtMs => integer()();
   TextColumn get textN => text().withDefault(const Constant(''))();
 
+  /// Filled for lyrics typed in by hand.
+  TextColumn get title => text().nullable()();
+  TextColumn get artistName => text().nullable()();
+  TextColumn get releaseYear => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {songId};
 }
@@ -67,7 +72,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'music_control'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -82,6 +87,13 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(
             'CREATE VIRTUAL TABLE lyrics_fts USING fts5(text_n)',
           );
+        },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(lyrics, lyrics.title);
+            await m.addColumn(lyrics, lyrics.artistName);
+            await m.addColumn(lyrics, lyrics.releaseYear);
+          }
         },
       );
 

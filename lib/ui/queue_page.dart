@@ -27,12 +27,12 @@ class QueuePage extends StatelessWidget {
                   final active = i == current;
                   return ListTile(
                     selected: active,
-                    leading: Icon(active ? Icons.equalizer : Icons.music_note),
+                    leading: Icon(active ? Icons.equalizer_rounded : Icons.music_note_rounded),
                     title: Text(it.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                     subtitle: Text(it.artist ?? 'فنان غير معروف', maxLines: 1),
                     onTap: () => audioHandler.skipToQueueItem(i),
                     trailing: IconButton(
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(Icons.close_rounded),
                       onPressed: () => audioHandler.removeFromQueue(i),
                     ),
                   );

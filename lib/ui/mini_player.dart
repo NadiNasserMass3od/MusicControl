@@ -1,6 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 
+import '../core/settings.dart';
 import '../main.dart';
 import 'now_playing_page.dart';
 
@@ -11,8 +12,14 @@ class MiniPlayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
-      valueListenable: audioReady,
-      builder: (context, ready, _) => ready ? _bar(context) : const SizedBox.shrink(),
+      valueListenable: AppSettings.showMiniPlayer,
+      builder: (context, show, _) => !show
+          ? const SizedBox.shrink()
+          : ValueListenableBuilder<bool>(
+              valueListenable: audioReady,
+              builder: (context, ready, _) =>
+                  ready ? _bar(context) : const SizedBox.shrink(),
+            ),
     );
   }
 
@@ -22,8 +29,12 @@ class MiniPlayer extends StatelessWidget {
       builder: (context, snap) {
         final item = snap.data;
         if (item == null) return const SizedBox.shrink();
-        return Material(
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: Material(
           color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const NowPlayingPage()),
@@ -36,7 +47,7 @@ class MiniPlayer extends StatelessWidget {
                   children: [
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 16),
-                      child: Icon(Icons.music_note),
+                      child: Icon(Icons.music_note_rounded),
                     ),
                     Expanded(
                       child: Column(
@@ -59,13 +70,13 @@ class MiniPlayer extends StatelessWidget {
                       builder: (context, snap) {
                         final playing = snap.data?.playing ?? false;
                         return IconButton(
-                          icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+                          icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
                           onPressed: playing ? audioHandler.pause : audioHandler.play,
                         );
                       },
                     ),
                     IconButton(
-                      icon: const Icon(Icons.skip_next),
+                      icon: const Icon(Icons.skip_next_rounded),
                       onPressed: audioHandler.skipToNext,
                     ),
                   ],
@@ -73,7 +84,7 @@ class MiniPlayer extends StatelessWidget {
               ),
             ),
           ),
-        );
+        ));
       },
     );
   }

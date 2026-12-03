@@ -7,6 +7,7 @@ import '../data/database.dart';
 import '../data/lyrics_service.dart';
 import '../data/queries.dart';
 import '../main.dart';
+import 'lyrics_edit_page.dart';
 
 /// Lyrics of one song. Looks on the phone first (saved copy, .lrc next to the
 /// file, tag inside the file). Goes online only when the user taps the button.
@@ -87,7 +88,31 @@ class _LyricsPageState extends State<LyricsPage> {
     );
   }
 
+  Future<void> _edit() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => LyricsEditPage(song: widget.song)),
+    );
+    if (saved == true) {
+      setState(() => _loading = true);
+      await _load();
+    }
+  }
+
   Future<void> _fetch() async {
+    if (_plain.isNotEmpty || _lines.isNotEmpty) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('استبدال الكلمات؟'),
+          content: const Text('الكلمات الحالية هتتبدل بالنسخة اللي هتتجاب من الإنترنت.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('لا')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('استبدل')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
     setState(() {
       _fetching = true;
       _message = null;
@@ -113,6 +138,7 @@ class _LyricsPageState extends State<LyricsPage> {
         'lrc' => 'من ملف .lrc جنب الأغنية',
         'tag' => 'من داخل ملف الأغنية',
         'lrclib' => 'من LRCLIB (اتحفظت على موبايلك)',
+        'manual' => 'كتبتها بنفسك',
         _ => '',
       };
 
@@ -122,14 +148,30 @@ class _LyricsPageState extends State<LyricsPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          if (hasText)
-            IconButton(
-              tooltip: 'جلب من الإنترنت تاني',
-              icon: const Icon(Icons.cloud_download),
-              onPressed: _fetching ? null : _fetch,
-            ),
-        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _fetching ? null : _fetch,
+                  icon: const Icon(Icons.cloud_download_rounded),
+                  label: Text(_fetching ? 'بجيب...' : 'جلب من الإنترنت'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: _edit,
+                  icon: const Icon(Icons.edit_rounded),
+                  label: Text(hasText ? 'تعديل' : 'كتابة بنفسي'),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -146,22 +188,13 @@ class _LyricsPageState extends State<LyricsPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.lyrics, size: 64),
+            const Icon(Icons.lyrics_rounded, size: 64),
             const SizedBox(height: 12),
             const Text(
-              'مفيش كلمات محفوظة للأغنية دي. تقدر تجيبها من الإنترنت، '
-              'وهتتحفظ على موبايلك فتشتغل بعد كده من غير نت.',
+              'مفيش كلمات محفوظة للأغنية دي. اضغط "جلب من الإنترنت" تحت، '
+              'أو اكتبها بنفسك. هتتحفظ على موبايلك وتشتغل من غير نت.',
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 16),
-            if (_fetching)
-              const CircularProgressIndicator()
-            else
-              FilledButton.icon(
-                icon: const Icon(Icons.cloud_download),
-                label: const Text('جلب الكلمات'),
-                onPressed: _fetch,
-              ),
             if (_message != null) ...[
               const SizedBox(height: 12),
               Text(_message!, textAlign: TextAlign.center),

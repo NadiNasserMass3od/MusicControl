@@ -48,7 +48,7 @@ Future<void> showAddToPlaylistSheet(BuildContext context, List<int> songIds) {
               shrinkWrap: true,
               children: [
                 ListTile(
-                  leading: const Icon(Icons.add),
+                  leading: const Icon(Icons.add_rounded),
                   title: const Text('قائمة جديدة'),
                   onTap: () async {
                     final name = await askPlaylistName(sheetContext);
@@ -63,7 +63,7 @@ Future<void> showAddToPlaylistSheet(BuildContext context, List<int> songIds) {
                 ),
                 for (final p in lists)
                   ListTile(
-                    leading: const Icon(Icons.queue_music),
+                    leading: const Icon(Icons.queue_music_rounded),
                     title: Text(p.name),
                     subtitle: Text('${p.count} أغنية'),
                     onTap: () async {

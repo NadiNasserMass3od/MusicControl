@@ -9,6 +9,7 @@ import 'app.dart';
 import 'audio/audio_handler.dart';
 import 'data/database.dart';
 import 'core/breadcrumb.dart';
+import 'core/settings.dart';
 import 'ui/error_screen.dart';
 
 late final AppDatabase db;
@@ -83,6 +84,7 @@ Future<void> main() async {
       reportFatal(e, s, 'فتح قاعدة البيانات');
       return;
     }
+    await AppSettings.load();
     runApp(const MusicControlApp());
     Breadcrumb.mark('ui-up');
     // The audio service starts after the UI is up, so a problem there can

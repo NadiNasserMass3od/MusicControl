@@ -152,6 +152,20 @@ extension AppQueries on AppDatabase {
         .getSingleOrNull();
   }
 
+  /// Songs that have saved lyrics, by title.
+  Stream<List<Song>> watchSongsWithLyrics() {
+    final q = select(songs).join([
+      innerJoin(lyrics, lyrics.songId.equalsExp(songs.id)),
+    ])
+      ..orderBy([OrderingTerm.asc(songs.title)]);
+    return q.watch().map((rows) => rows.map((r) => r.readTable(songs)).toList());
+  }
+
+  Future<void> deleteLyrics(int songId) async {
+    await (delete(lyrics)..where((t) => t.songId.equals(songId))).go();
+    await customStatement('DELETE FROM lyrics_fts WHERE rowid = ?', [songId]);
+  }
+
   Stream<int> watchLyricsCount() {
     final count = lyrics.songId.count();
     return (selectOnly(lyrics)..addColumns([count]))

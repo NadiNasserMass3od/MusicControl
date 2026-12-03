@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:on_audio_query_pluse/on_audio_query.dart';
 
+import '../core/settings.dart';
 import '../data/database.dart';
 import '../main.dart';
 import 'lyrics_page.dart';
@@ -58,22 +59,38 @@ class SongTile extends StatelessWidget {
   /// When set, the menu gets a "remove from this list" entry.
   final VoidCallback? onRemove;
 
+  Widget _noArt(BuildContext context) => Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(
+          Icons.music_note_rounded,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     return ListTile(
       onTap: onTap,
-      leading: SizedBox(
+      leading: ValueListenableBuilder<bool>(
+        valueListenable: AppSettings.showArtwork,
+        builder: (context, show, _) => SizedBox(
         width: 48,
         height: 48,
-        child: QueryArtworkWidget(
+        child: !show
+            ? _noArt(context)
+            : QueryArtworkWidget(
           id: song.id,
           type: ArtworkType.AUDIO,
           size: 100,
           artworkWidth: 48,
           artworkHeight: 48,
-          artworkBorder: BorderRadius.circular(6),
-          nullArtworkWidget: const Icon(Icons.music_note),
+          artworkBorder: BorderRadius.circular(12),
+          nullArtworkWidget: _noArt(context),
         ),
+      ),
       ),
       title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(

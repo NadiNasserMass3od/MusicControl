@@ -28,7 +28,7 @@ class ErrorApp extends StatelessWidget {
                 const SizedBox(height: 8),
                 Builder(
                   builder: (context) => FilledButton.icon(
-                    icon: const Icon(Icons.copy),
+                    icon: const Icon(Icons.copy_rounded),
                     label: const Text('نسخ الخطأ'),
                     onPressed: () async {
                       await Clipboard.setData(ClipboardData(text: details));

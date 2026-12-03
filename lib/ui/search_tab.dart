@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/arabic_normalizer.dart';
+import '../core/settings.dart';
 import '../data/database.dart';
 import '../data/queries.dart';
 import '../main.dart';
@@ -17,7 +18,9 @@ class _Hits {
 /// Search over title, artist, album and file/folder name, and optionally
 /// lyrics. Words and the query go through the same Arabic normalisation.
 class SearchTab extends StatefulWidget {
-  const SearchTab({super.key});
+  const SearchTab({super.key, this.autofocus = false});
+
+  final bool autofocus;
 
   @override
   State<SearchTab> createState() => _SearchTabState();
@@ -26,7 +29,6 @@ class SearchTab extends StatefulWidget {
 class _SearchTabState extends State<SearchTab> {
   final TextEditingController _controller = TextEditingController();
   Timer? _debounce;
-  bool _inLyrics = false;
   Future<_Hits>? _future;
 
   @override
@@ -43,7 +45,7 @@ class _SearchTabState extends State<SearchTab> {
 
   void _run() {
     if (!mounted) return;
-    setState(() => _future = _search(_controller.text, _inLyrics));
+    setState(() => _future = _search(_controller.text, AppSettings.searchLyrics.value));
   }
 
   Future<_Hits> _search(String text, bool lyrics) async {
@@ -65,48 +67,56 @@ class _SearchTabState extends State<SearchTab> {
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
           child: TextField(
             controller: _controller,
+            autofocus: widget.autofocus,
             onChanged: (_) => _changed(),
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: 'ابحث بالاسم أو الفنان أو الألبوم',
-              prefixIcon: const Icon(Icons.search),
+              hintText: 'ابحث بالاسم أو الفنان أو كلمات الأغنية',
+              prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _controller.text.isEmpty
                   ? null
                   : IconButton(
-                      icon: const Icon(Icons.clear),
+                      icon: const Icon(Icons.clear_rounded),
                       onPressed: () {
                         _controller.clear();
                         _run();
                       },
                     ),
-              border: const OutlineInputBorder(),
             ),
           ),
         ),
-        StreamBuilder<int>(
-          stream: db.watchLyricsCount(),
-          builder: (context, snap) {
-            final count = snap.data ?? 0;
-            return SwitchListTile(
-              title: const Text('ابحث في كلمات الأغاني كمان'),
-              subtitle: Text(
-                count == 0
-                    ? 'مفيش كلمات محفوظة لسه. افتح "الكلمات" لأي أغنية الأول.'
-                    : 'كلمات محفوظة لـ $count أغنية',
-              ),
-              value: _inLyrics && count > 0,
-              onChanged: count == 0
-                  ? null
-                  : (v) {
-                      _inLyrics = v;
-                      _run();
-                    },
-            );
-          },
+        ValueListenableBuilder<bool>(
+          valueListenable: AppSettings.searchLyrics,
+          builder: (context, on, _) => StreamBuilder<int>(
+            stream: db.watchLyricsCount(),
+            builder: (context, snap) {
+              final count = snap.data ?? 0;
+              final String note;
+              if (!on) {
+                note = 'البحث في الكلمات مقفول من الإعدادات';
+              } else if (count == 0) {
+                note = 'الكلمات المحفوظة هتظهر هنا في البحث. لسه مفيش كلمات محفوظة.';
+              } else {
+                note = 'بيدور كمان في كلمات $count أغنية';
+              }
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.lyrics_rounded, size: 16),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(note, style: Theme.of(context).textTheme.bodySmall),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
         Expanded(
           child: _future == null
-              ? const Center(child: Text('اكتب كلمة للبحث'))
+              ? const Center(child: Text('اكتب أي كلمة من اسم الأغنية أو من كلماتها'))
               : FutureBuilder<_Hits>(
                   future: _future,
                   builder: (context, snap) {

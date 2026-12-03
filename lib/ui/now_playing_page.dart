@@ -35,12 +35,12 @@ class NowPlayingPage extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'الكلمات',
-            icon: const Icon(Icons.lyrics),
+            icon: const Icon(Icons.lyrics_rounded),
             onPressed: () => _openLyrics(context),
           ),
           IconButton(
             tooltip: 'قائمة الانتظار',
-            icon: const Icon(Icons.queue_music),
+            icon: const Icon(Icons.queue_music_rounded),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const QueuePage()),
             ),
@@ -57,7 +57,7 @@ class NowPlayingPage extends StatelessWidget {
             child: Column(
               children: [
                 const Spacer(),
-                const Icon(Icons.album, size: 160),
+                const Icon(Icons.album_rounded, size: 160),
                 const Spacer(),
                 Text(
                   item.title,
@@ -154,7 +154,7 @@ class _Controls extends StatelessWidget {
                 builder: (context, snap) => IconButton(
                   tooltip: 'عشوائي',
                   icon: Icon(
-                    Icons.shuffle,
+                    Icons.shuffle_rounded,
                     color: (snap.data ?? false)
                         ? Theme.of(context).colorScheme.primary
                         : null,
@@ -164,19 +164,19 @@ class _Controls extends StatelessWidget {
               ),
               IconButton(
                 iconSize: 40,
-                icon: const Icon(Icons.skip_previous),
+                icon: const Icon(Icons.skip_previous_rounded),
                 onPressed: audioHandler.skipToPrevious,
               ),
               const SizedBox(width: 16),
               IconButton.filled(
                 iconSize: 48,
-                icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+                icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
                 onPressed: playing ? audioHandler.pause : audioHandler.play,
               ),
               const SizedBox(width: 16),
               IconButton(
                 iconSize: 40,
-                icon: const Icon(Icons.skip_next),
+                icon: const Icon(Icons.skip_next_rounded),
                 onPressed: audioHandler.skipToNext,
               ),
               StreamBuilder<LoopMode>(
@@ -186,7 +186,7 @@ class _Controls extends StatelessWidget {
                   return IconButton(
                     tooltip: 'تكرار',
                     icon: Icon(
-                      mode == LoopMode.one ? Icons.repeat_one : Icons.repeat,
+                      mode == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
                       color: mode == LoopMode.off
                           ? null
                           : Theme.of(context).colorScheme.primary,
