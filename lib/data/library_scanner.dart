@@ -53,6 +53,7 @@ class LibraryScanner {
       rethrow;
     }
     final keep = <int>{};
+    final rows = <SongsCompanion>[];
     for (final s in found) {
       // Skip ringtones, notifications and very short clips.
       if ((s.duration ?? 0) < 30000) continue;
@@ -64,7 +65,7 @@ class LibraryScanner {
       final folder = _folderName(path);
       final extra = '${s.displayNameWOExt} $folder';
       keep.add(s.id);
-      await db.upsertSong(
+      rows.add(
         SongsCompanion(
           id: Value(s.id),
           title: Value(title),
@@ -83,7 +84,13 @@ class LibraryScanner {
         ),
       );
     }
-    await db.deleteSongsNotIn(keep);
+    // One transaction: much faster than one write per statement.
+    await db.transaction(() async {
+      for (final r in rows) {
+        await db.upsertSong(r);
+      }
+      await db.deleteSongsNotIn(keep);
+    });
     return keep.length;
   }
 

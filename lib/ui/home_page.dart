@@ -4,6 +4,9 @@ import '../core/breadcrumb.dart';
 import '../data/library_scanner.dart';
 import '../main.dart';
 import 'mini_player.dart';
+import 'library_tabs.dart';
+import 'playlists_tab.dart';
+import 'search_tab.dart';
 import 'songs_tab.dart';
 
 class HomePage extends StatefulWidget {
@@ -27,6 +30,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     'قوائم التشغيل',
     'الأكثر تشغيلاً',
     'أضيفت مؤخراً',
+    'بحث',
   ];
 
   @override
@@ -172,7 +176,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               child: TabBarView(
                 children: [
                   const SongsTab(),
-                  for (final t in _tabs.skip(1)) Center(child: Text(t)),
+                  const AlbumsTab(),
+                  const ArtistsTab(),
+                  const PlaylistsTab(),
+                  const MostPlayedTab(),
+                  const RecentTab(),
+                  const SearchTab(),
                 ],
               ),
             ),

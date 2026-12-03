@@ -5,40 +5,84 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../core/breadcrumb.dart';
 import '../data/database.dart';
+import '../data/queries.dart';
 
 /// Plays local files and exposes them to the notification, the lock screen
-/// and headset buttons through audio_service.
+/// and headset buttons through audio_service. Also counts plays.
 class MusicHandler extends BaseAudioHandler with SeekHandler {
-  MusicHandler() {
+  MusicHandler(this._db) {
     _init();
   }
 
+  final AppDatabase _db;
   final AudioPlayer _player = AudioPlayer();
+
+  // Play counting: a play counts after the song was really listened to for
+  // 30 seconds, or half of it if it is shorter than a minute.
+  Duration _listened = Duration.zero;
+  Duration? _lastPosition;
+  bool _counted = false;
+
+  Stream<bool> get shuffleStream => _player.shuffleModeEnabledStream;
+  Stream<LoopMode> get loopStream => _player.loopModeStream;
 
   Future<void> _init() async {
     await _player.setVolume(1.0);
     final session = await AudioSession.instance;
     await session.configure(const AudioSessionConfiguration.music());
 
-    // Player state to the system playback state.
     _player.playbackEventStream.listen(
       (event) => playbackState.add(_stateFrom(event)),
       onError: (Object e, StackTrace s) {},
     );
-    // Current item follows the player's current index.
     _player.currentIndexStream.listen((index) {
+      _listened = Duration.zero;
+      _lastPosition = null;
+      _counted = false;
       final items = queue.value;
       if (index != null && index >= 0 && index < items.length) {
         mediaItem.add(items[index]);
       }
     });
-    // Queue ended: stop at the end instead of leaving a stuck state.
+    _player.positionStream.listen(_countPlay);
+    // Queue ended: pause and go back to the start.
     _player.processingStateStream.listen((state) {
       if (state == ProcessingState.completed) {
         _player.pause();
         _player.seek(Duration.zero, index: 0);
       }
     });
+  }
+
+  void _countPlay(Duration position) {
+    final last = _lastPosition;
+    _lastPosition = position;
+    if (!_player.playing) return;
+    if (last != null) {
+      final delta = position - last;
+      if (delta > Duration.zero && delta < const Duration(milliseconds: 1500)) {
+        _listened += delta;
+      } else if (_counted && position < const Duration(seconds: 2)) {
+        // Song started over (repeat one): allow another count.
+        _listened = Duration.zero;
+        _counted = false;
+      }
+    }
+    if (_counted) return;
+    final item = mediaItem.value;
+    if (item == null) return;
+    final total = item.duration ?? Duration.zero;
+    var threshold = const Duration(seconds: 30);
+    if (total > Duration.zero && total < const Duration(seconds: 60)) {
+      threshold = total ~/ 2;
+    }
+    if (_listened >= threshold) {
+      _counted = true;
+      final songId = item.extras?['songId'];
+      if (songId is int) {
+        _db.recordPlay(songId).catchError((Object _) {});
+      }
+    }
   }
 
   PlaybackState _stateFrom(PlaybackEvent event) {
@@ -79,6 +123,8 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
         extras: {'songId': s.id, 'path': s.path},
       );
 
+  AudioSource _sourceFor(Song s) => AudioSource.uri(Uri.file(s.path), tag: s.id);
+
   /// Replaces the queue with [songs] and starts playing at [startIndex].
   Future<void> playQueue(List<Song> songs, int startIndex) async {
     if (songs.isEmpty) return;
@@ -90,9 +136,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     final items = songs.map(_itemFor).toList();
     queue.add(items);
     await _player.setAudioSources(
-      [
-        for (final s in songs) AudioSource.uri(Uri.file(s.path), tag: s.id),
-      ],
+      songs.map(_sourceFor).toList(),
       initialIndex: startIndex,
       initialPosition: Duration.zero,
     );
@@ -100,6 +144,46 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     mediaItem.add(items[startIndex]);
     await _player.play();
     Breadcrumb.mark('play-done');
+  }
+
+  /// Puts [song] right after the current one.
+  Future<void> playNext(Song song) async {
+    if (queue.value.isEmpty) return playQueue([song], 0);
+    final at = (_player.currentIndex ?? -1) + 1;
+    final items = [...queue.value]..insert(at, _itemFor(song));
+    queue.add(items);
+    await _player.insertAudioSource(at, _sourceFor(song));
+  }
+
+  /// Adds [song] at the end of the queue.
+  Future<void> addToQueue(Song song) async {
+    if (queue.value.isEmpty) return playQueue([song], 0);
+    queue.add([...queue.value, _itemFor(song)]);
+    await _player.addAudioSource(_sourceFor(song));
+  }
+
+  Future<void> removeFromQueue(int index) async {
+    if (index < 0 || index >= queue.value.length) return;
+    final items = [...queue.value]..removeAt(index);
+    queue.add(items);
+    await _player.removeAudioSourceAt(index);
+    if (items.isEmpty) mediaItem.add(null);
+  }
+
+  Future<void> toggleShuffle() async {
+    final on = !_player.shuffleModeEnabled;
+    if (on) await _player.shuffle();
+    await _player.setShuffleModeEnabled(on);
+  }
+
+  /// Off, then repeat all, then repeat one.
+  Future<void> cycleLoop() async {
+    final next = switch (_player.loopMode) {
+      LoopMode.off => LoopMode.all,
+      LoopMode.all => LoopMode.one,
+      LoopMode.one => LoopMode.off,
+    };
+    await _player.setLoopMode(next);
   }
 
   @override

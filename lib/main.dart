@@ -34,7 +34,7 @@ Future<void> ensureAudio() {
 Future<void> _initAudio() async {
   Breadcrumb.mark('audio-init-begin');
   audioHandler = await AudioService.init(
-    builder: () => MusicHandler(),
+    builder: () => MusicHandler(db),
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.nadi.music_control.audio',
       androidNotificationChannelName: 'تشغيل الموسيقى',

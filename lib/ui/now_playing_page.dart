@@ -1,7 +1,12 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 
+import 'package:just_audio/just_audio.dart' show LoopMode;
+
+import '../data/queries.dart';
 import '../main.dart';
+import 'lyrics_page.dart';
+import 'queue_page.dart';
 
 String _fmt(Duration d) {
   final m = d.inMinutes;
@@ -12,10 +17,36 @@ String _fmt(Duration d) {
 class NowPlayingPage extends StatelessWidget {
   const NowPlayingPage({super.key});
 
+  Future<void> _openLyrics(BuildContext context) async {
+    final id = audioHandler.mediaItem.value?.extras?['songId'];
+    if (id is! int) return;
+    final songs = await db.songsByIds([id]);
+    if (songs.isEmpty || !context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => LyricsPage(song: songs.first)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('يشتغل الآن')),
+      appBar: AppBar(
+        title: const Text('يشتغل الآن'),
+        actions: [
+          IconButton(
+            tooltip: 'الكلمات',
+            icon: const Icon(Icons.lyrics),
+            onPressed: () => _openLyrics(context),
+          ),
+          IconButton(
+            tooltip: 'قائمة الانتظار',
+            icon: const Icon(Icons.queue_music),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const QueuePage()),
+            ),
+          ),
+        ],
+      ),
       body: StreamBuilder<MediaItem?>(
         stream: audioHandler.mediaItem,
         builder: (context, snap) {
@@ -118,6 +149,19 @@ class _Controls extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              StreamBuilder<bool>(
+                stream: audioHandler.shuffleStream,
+                builder: (context, snap) => IconButton(
+                  tooltip: 'عشوائي',
+                  icon: Icon(
+                    Icons.shuffle,
+                    color: (snap.data ?? false)
+                        ? Theme.of(context).colorScheme.primary
+                        : null,
+                  ),
+                  onPressed: audioHandler.toggleShuffle,
+                ),
+              ),
               IconButton(
                 iconSize: 40,
                 icon: const Icon(Icons.skip_previous),
@@ -134,6 +178,22 @@ class _Controls extends StatelessWidget {
                 iconSize: 40,
                 icon: const Icon(Icons.skip_next),
                 onPressed: audioHandler.skipToNext,
+              ),
+              StreamBuilder<LoopMode>(
+                stream: audioHandler.loopStream,
+                builder: (context, snap) {
+                  final mode = snap.data ?? LoopMode.off;
+                  return IconButton(
+                    tooltip: 'تكرار',
+                    icon: Icon(
+                      mode == LoopMode.one ? Icons.repeat_one : Icons.repeat,
+                      color: mode == LoopMode.off
+                          ? null
+                          : Theme.of(context).colorScheme.primary,
+                    ),
+                    onPressed: audioHandler.cycleLoop,
+                  );
+                },
               ),
             ],
           ),

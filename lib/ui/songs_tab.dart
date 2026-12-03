@@ -1,74 +1,94 @@
-import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:flutter/material.dart';
 
 import '../data/database.dart';
+import '../data/queries.dart';
 import '../main.dart';
+import 'song_tile.dart';
 
-String formatDuration(int ms) {
-  final total = ms ~/ 1000;
-  final m = total ~/ 60;
-  final s = (total % 60).toString().padLeft(2, '0');
-  return '$m:$s';
-}
+/// A scrolling list of songs; tapping plays the whole list from that song.
+class SongList extends StatelessWidget {
+  const SongList({
+    super.key,
+    required this.songs,
+    this.emptyText = 'مفيش أغاني لسه',
+    this.onRemove,
+  });
 
-/// Starts playing [songs] from [index] and shows an error if it fails.
-Future<void> playFrom(BuildContext context, List<Song> songs, int index) async {
-  try {
-    await ensureAudio();
-    await audioHandler.playQueue(songs, index);
-  } catch (e) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تعذر تشغيل الأغنية: $e')),
-      );
-    }
+  final List<Song> songs;
+  final String emptyText;
+  final void Function(Song song)? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    if (songs.isEmpty) return Center(child: Text(emptyText));
+    return ListView.builder(
+      itemCount: songs.length,
+      itemExtent: 64,
+      itemBuilder: (context, i) => SongTile(
+        song: songs[i],
+        onTap: () => playFrom(context, songs, i),
+        onRemove: onRemove == null ? null : () => onRemove!(songs[i]),
+      ),
+    );
   }
 }
 
-/// All songs, sorted by title. Playback is wired in stage 3.
+/// All songs, sorted by title.
 class SongsTab extends StatelessWidget {
   const SongsTab({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final query = db.select(db.songs)..orderBy([(t) => OrderingTerm.asc(t.titleN)]);
     return StreamBuilder<List<Song>>(
-      stream: query.watch(),
-      builder: (context, snap) {
-        final songs = snap.data ?? const <Song>[];
-        if (songs.isEmpty) {
-          return const Center(child: Text('مفيش أغاني لسه'));
-        }
-        return ListView.builder(
-          itemCount: songs.length,
-          itemBuilder: (context, i) => SongTile(
-            song: songs[i],
-            onTap: () => playFrom(context, songs, i),
-          ),
-        );
-      },
+      stream: db.watchAllSongs(),
+      builder: (context, snap) => SongList(songs: snap.data ?? const <Song>[]),
     );
   }
 }
 
-class SongTile extends StatelessWidget {
-  const SongTile({super.key, required this.song, this.onTap});
-
-  final Song song;
-  final VoidCallback? onTap;
+class RecentTab extends StatelessWidget {
+  const RecentTab({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      onTap: onTap,
-      leading: const Icon(Icons.music_note),
-      title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        song.artist.isEmpty ? 'فنان غير معروف' : song.artist,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Text(formatDuration(song.durationMs)),
+    return StreamBuilder<List<Song>>(
+      stream: db.watchRecentSongs(),
+      builder: (context, snap) => SongList(songs: snap.data ?? const <Song>[]),
+    );
+  }
+}
+
+class MostPlayedTab extends StatelessWidget {
+  const MostPlayedTab({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<SongCount>>(
+      stream: db.watchMostPlayed(),
+      builder: (context, snap) {
+        final rows = snap.data ?? const <SongCount>[];
+        if (rows.isEmpty) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'لسه مفيش أغاني اتسمعت. الأغنية بتتحسب بعد ما تسمع 30 ثانية منها.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+        final songs = rows.map((r) => r.song).toList();
+        return ListView.builder(
+          itemCount: rows.length,
+          itemExtent: 64,
+          itemBuilder: (context, i) => SongTile(
+            song: rows[i].song,
+            trailingText: '${rows[i].count} مرة',
+            onTap: () => playFrom(context, songs, i),
+          ),
+        );
+      },
     );
   }
 }

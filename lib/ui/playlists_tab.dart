@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+
+import '../data/database.dart';
+import '../data/queries.dart';
+import '../main.dart';
+import 'playlist_sheet.dart';
+import 'song_tile.dart';
+import 'songs_tab.dart';
+
+class PlaylistsTab extends StatelessWidget {
+  const PlaylistsTab({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<PlaylistInfo>>(
+      stream: db.watchPlaylists(),
+      builder: (context, snap) {
+        final lists = snap.data ?? const <PlaylistInfo>[];
+        return ListView(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.add),
+              title: const Text('قائمة تشغيل جديدة'),
+              onTap: () async {
+                final name = await askPlaylistName(context);
+                if (name != null) await db.createPlaylist(name);
+              },
+            ),
+            for (final p in lists)
+              ListTile(
+                leading: const Icon(Icons.queue_music),
+                title: Text(p.name),
+                subtitle: Text('${p.count} أغنية'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PlaylistPage(id: p.id, name: p.name),
+                  ),
+                ),
+                trailing: PopupMenuButton<String>(
+                  onSelected: (v) => _menu(context, p, v),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'rename', child: Text('تغيير الاسم')),
+                    PopupMenuItem(value: 'delete', child: Text('حذف القائمة')),
+                  ],
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _menu(BuildContext context, PlaylistInfo p, String v) async {
+    if (v == 'rename') {
+      final name = await askPlaylistName(context, initial: p.name);
+      if (name != null) await db.renamePlaylist(p.id, name);
+    } else if (v == 'delete') {
+      final ok = await confirmDelete(context, p.name);
+      if (ok) await db.deletePlaylist(p.id);
+    }
+  }
+}
+
+Future<bool> confirmDelete(BuildContext context, String name) async {
+  final res = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('حذف "$name"؟'),
+      content: const Text('القائمة بس هتتحذف، الأغاني هتفضل على موبايلك.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف')),
+      ],
+    ),
+  );
+  return res ?? false;
+}
+
+class PlaylistPage extends StatelessWidget {
+  const PlaylistPage({super.key, required this.id, required this.name});
+
+  final int id;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Song>>(
+      stream: db.watchPlaylistSongs(id),
+      builder: (context, snap) {
+        final songs = snap.data ?? const <Song>[];
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(name),
+            actions: [
+              IconButton(
+                tooltip: 'تشغيل الكل',
+                icon: const Icon(Icons.play_arrow),
+                onPressed: songs.isEmpty ? null : () => playFrom(context, songs, 0),
+              ),
+            ],
+          ),
+          body: SongList(
+            songs: songs,
+            emptyText: 'القائمة فاضية. ضيف أغاني من قايمة ⋮ جنب أي أغنية.',
+            onRemove: (s) => db.removeFromPlaylist(id, s.id),
+          ),
+        );
+      },
+    );
+  }
+}

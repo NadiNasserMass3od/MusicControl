@@ -1,0 +1,118 @@
+import 'package:flutter/material.dart';
+import 'package:on_audio_query_pluse/on_audio_query.dart';
+
+import '../data/database.dart';
+import '../main.dart';
+import 'lyrics_page.dart';
+import 'playlist_sheet.dart';
+
+String formatDuration(int ms) {
+  final total = ms ~/ 1000;
+  final m = total ~/ 60;
+  final s = (total % 60).toString().padLeft(2, '0');
+  return '$m:$s';
+}
+
+void showMessage(BuildContext context, String text) {
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+}
+
+/// Runs [action] once the audio service is up. Shows a message on failure.
+Future<void> withAudio(BuildContext context, Future<void> Function() action) async {
+  try {
+    await ensureAudio();
+    await action();
+  } catch (e) {
+    showMessage(context, 'تعذر التنفيذ: $e');
+  }
+}
+
+/// Starts playing [songs] from [index].
+Future<void> playFrom(BuildContext context, List<Song> songs, int index) {
+  return withAudio(context, () => audioHandler.playQueue(songs, index));
+}
+
+/// One song row with artwork, a menu and optional extras.
+class SongTile extends StatelessWidget {
+  const SongTile({
+    super.key,
+    required this.song,
+    this.onTap,
+    this.trailingText,
+    this.onRemove,
+  });
+
+  final Song song;
+  final VoidCallback? onTap;
+
+  /// Shown instead of the duration (play count, "found in lyrics", ...).
+  final String? trailingText;
+
+  /// When set, the menu gets a "remove from this list" entry.
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      onTap: onTap,
+      leading: SizedBox(
+        width: 48,
+        height: 48,
+        child: QueryArtworkWidget(
+          id: song.id,
+          type: ArtworkType.AUDIO,
+          size: 100,
+          artworkWidth: 48,
+          artworkHeight: 48,
+          artworkBorder: BorderRadius.circular(6),
+          nullArtworkWidget: const Icon(Icons.music_note),
+        ),
+      ),
+      title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        song.artist.isEmpty ? 'فنان غير معروف' : song.artist,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(trailingText ?? formatDuration(song.durationMs)),
+          PopupMenuButton<String>(
+            onSelected: (v) => _onMenu(context, v),
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'next', child: Text('تشغيل بعد الأغنية الحالية')),
+              const PopupMenuItem(value: 'queue', child: Text('إضافة لقائمة الانتظار')),
+              const PopupMenuItem(value: 'playlist', child: Text('إضافة لقائمة تشغيل')),
+              const PopupMenuItem(value: 'lyrics', child: Text('الكلمات')),
+              if (onRemove != null)
+                const PopupMenuItem(value: 'remove', child: Text('إزالة من القائمة')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _onMenu(BuildContext context, String v) async {
+    switch (v) {
+      case 'next':
+        await withAudio(context, () => audioHandler.playNext(song));
+        showMessage(context, 'هتشتغل بعد الأغنية الحالية');
+      case 'queue':
+        await withAudio(context, () => audioHandler.addToQueue(song));
+        showMessage(context, 'اتضافت لقائمة الانتظار');
+      case 'playlist':
+        await showAddToPlaylistSheet(context, [song.id]);
+      case 'lyrics':
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => LyricsPage(song: song)),
+        );
+      case 'remove':
+        onRemove?.call();
+    }
+  }
+}

@@ -1,0 +1,272 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
+import 'database.dart';
+
+class LyricsResult {
+  const LyricsResult({required this.plain, this.synced, required this.source});
+
+  /// Lyrics without time stamps.
+  final String plain;
+
+  /// LRC text with [mm:ss.xx] stamps, when available.
+  final String? synced;
+
+  /// One of: lrc (file next to the song), tag (inside the file), lrclib.
+  final String source;
+}
+
+class LyricsException implements Exception {
+  LyricsException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class LrcLine {
+  const LrcLine(this.time, this.text);
+  final Duration time;
+  final String text;
+}
+
+final RegExp _stamp = RegExp(r'\[(\d+):(\d+(?:\.\d+)?)\]');
+
+bool looksSynced(String text) => _stamp.hasMatch(text);
+
+/// Removes [mm:ss.xx] stamps and other [tags] from LRC text.
+String stripLrc(String text) {
+  return text
+      .split('\n')
+      .map((l) => l.replaceAll(RegExp(r'\[[^\]]*\]'), '').trim())
+      .where((l) => l.isNotEmpty)
+      .join('\n');
+}
+
+List<LrcLine> parseLrc(String text) {
+  final out = <LrcLine>[];
+  for (final raw in text.split('\n')) {
+    final stamps = _stamp.allMatches(raw).toList();
+    if (stamps.isEmpty) continue;
+    final line = raw.replaceAll(RegExp(r'\[[^\]]*\]'), '').trim();
+    for (final m in stamps) {
+      final min = int.parse(m.group(1)!);
+      final sec = double.parse(m.group(2)!);
+      out.add(LrcLine(
+        Duration(milliseconds: (min * 60000 + sec * 1000).round()),
+        line,
+      ));
+    }
+  }
+  out.sort((a, b) => a.time.compareTo(b.time));
+  return out;
+}
+
+class LyricsService {
+  static const String _userAgent =
+      'MusicControl/0.1.0 (https://github.com/NadiNasserMass3od/MusicControl)';
+
+  /// Lyrics already on the phone: a .lrc file next to the song first,
+  /// then lyrics embedded in the file (MP3 ID3 USLT).
+  Future<LyricsResult?> loadLocal(Song song) async {
+    try {
+      final dot = song.path.lastIndexOf('.');
+      if (dot > 0) {
+        final lrc = File('${song.path.substring(0, dot)}.lrc');
+        if (lrc.existsSync()) {
+          final text = utf8.decode(lrc.readAsBytesSync(), allowMalformed: true);
+          if (text.trim().isNotEmpty) return _fromText(text, 'lrc');
+        }
+      }
+      if (song.path.toLowerCase().endsWith('.mp3')) {
+        final tag = _readId3Lyrics(File(song.path));
+        if (tag != null && tag.trim().isNotEmpty) return _fromText(tag, 'tag');
+      }
+    } catch (_) {
+      // Unreadable file: treat as no local lyrics.
+    }
+    return null;
+  }
+
+  LyricsResult _fromText(String text, String source) {
+    if (looksSynced(text)) {
+      return LyricsResult(plain: stripLrc(text), synced: text, source: source);
+    }
+    return LyricsResult(plain: text.trim(), source: source);
+  }
+
+  /// Asks LRCLIB. Only called when the user taps the fetch button.
+  Future<LyricsResult?> fetchOnline(Song song) async {
+    final headers = {'User-Agent': _userAgent};
+    final seconds = (song.durationMs / 1000).round();
+    final params = {
+      'track_name': song.title,
+      'artist_name': song.artist,
+      if (song.album.isNotEmpty) 'album_name': song.album,
+      if (seconds > 0) 'duration': '$seconds',
+    };
+    try {
+      if (song.artist.isNotEmpty) {
+        final r = await http
+            .get(Uri.https('lrclib.net', '/api/get', params), headers: headers)
+            .timeout(const Duration(seconds: 15));
+        _checkRate(r);
+        if (r.statusCode == 200) {
+          final res = _fromJson(
+            jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>,
+          );
+          if (res != null) return res;
+        } else if (r.statusCode != 404) {
+          throw LyricsException('الخدمة رجعت خطأ (${r.statusCode})');
+        }
+      }
+      final search = await http
+          .get(
+            Uri.https('lrclib.net', '/api/search', {
+              'track_name': song.title,
+              if (song.artist.isNotEmpty) 'artist_name': song.artist,
+            }),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 15));
+      _checkRate(search);
+      if (search.statusCode != 200) {
+        throw LyricsException('الخدمة رجعت خطأ (${search.statusCode})');
+      }
+      final list = jsonDecode(utf8.decode(search.bodyBytes)) as List<dynamic>;
+      if (list.isEmpty) return null;
+      Map<String, dynamic>? best;
+      for (final e in list) {
+        final m = e as Map<String, dynamic>;
+        final d = (m['duration'] as num?)?.toDouble() ?? 0;
+        if (seconds > 0 && (d - seconds).abs() <= 3) {
+          best = m;
+          break;
+        }
+      }
+      return _fromJson(best ?? list.first as Map<String, dynamic>);
+    } on LyricsException {
+      rethrow;
+    } on SocketException {
+      throw LyricsException('مفيش اتصال بالإنترنت');
+    } on http.ClientException {
+      throw LyricsException('مفيش اتصال بالإنترنت');
+    } on FormatException {
+      throw LyricsException('رد الخدمة مش مفهوم');
+    }
+  }
+
+  void _checkRate(http.Response r) {
+    if (r.statusCode == 429) {
+      final wait = int.tryParse(r.headers['retry-after'] ?? '');
+      throw LyricsException(
+        wait == null
+            ? 'الخدمة مشغولة، جرب بعد شوية'
+            : 'الخدمة مشغولة، جرب بعد $wait ثانية',
+      );
+    }
+  }
+
+  LyricsResult? _fromJson(Map<String, dynamic> m) {
+    if (m['instrumental'] == true) {
+      throw LyricsException('الأغنية دي موسيقى بدون كلمات');
+    }
+    final plain = (m['plainLyrics'] as String?)?.trim() ?? '';
+    final synced = (m['syncedLyrics'] as String?)?.trim() ?? '';
+    if (plain.isEmpty && synced.isEmpty) return null;
+    return LyricsResult(
+      plain: plain.isNotEmpty ? plain : stripLrc(synced),
+      synced: synced.isEmpty ? null : synced,
+      source: 'lrclib',
+    );
+  }
+
+  // Minimal ID3v2.3/2.4 reader for the USLT (unsynchronised lyrics) frame.
+  String? _readId3Lyrics(File file) {
+    final raf = file.openSync();
+    try {
+      final head = raf.readSync(10);
+      if (head.length < 10 || head[0] != 0x49 || head[1] != 0x44 || head[2] != 0x33) {
+        return null;
+      }
+      final version = head[3];
+      if (version != 3 && version != 4) return null;
+      final size = (head[6] << 21) | (head[7] << 14) | (head[8] << 7) | head[9];
+      if (size <= 0 || size > 32 * 1024 * 1024) return null;
+      final data = raf.readSync(size);
+      var pos = 0;
+      while (pos + 10 <= data.length) {
+        if (data[pos] == 0) break;
+        final id = String.fromCharCodes(data.sublist(pos, pos + 4));
+        final fs = version == 4
+            ? (data[pos + 4] << 21) |
+                (data[pos + 5] << 14) |
+                (data[pos + 6] << 7) |
+                data[pos + 7]
+            : (data[pos + 4] << 24) |
+                (data[pos + 5] << 16) |
+                (data[pos + 6] << 8) |
+                data[pos + 7];
+        final start = pos + 10;
+        final end = start + fs;
+        if (fs <= 0 || end > data.length) break;
+        if (id == 'USLT') {
+          return _decodeUslt(Uint8List.fromList(data.sublist(start, end)));
+        }
+        pos = end;
+      }
+      return null;
+    } finally {
+      raf.closeSync();
+    }
+  }
+
+  String? _decodeUslt(Uint8List b) {
+    if (b.length < 5) return null;
+    final enc = b[0];
+    var i = 4; // encoding byte + 3 language bytes
+    final wide = enc == 1 || enc == 2;
+    // Skip the content descriptor, which ends with a terminator.
+    if (wide) {
+      while (i + 1 < b.length && !(b[i] == 0 && b[i + 1] == 0)) {
+        i += 2;
+      }
+      i += 2;
+    } else {
+      while (i < b.length && b[i] != 0) {
+        i++;
+      }
+      i += 1;
+    }
+    if (i >= b.length) return null;
+    final text = b.sublist(i);
+    switch (enc) {
+      case 0:
+        return latin1.decode(text);
+      case 3:
+        return utf8.decode(text, allowMalformed: true);
+      default:
+        return _utf16(text, enc == 2);
+    }
+  }
+
+  String _utf16(Uint8List t, bool bigEndian) {
+    var i = 0;
+    var be = bigEndian;
+    if (t.length >= 2 && t[0] == 0xFF && t[1] == 0xFE) {
+      be = false;
+      i = 2;
+    } else if (t.length >= 2 && t[0] == 0xFE && t[1] == 0xFF) {
+      be = true;
+      i = 2;
+    }
+    final units = <int>[];
+    for (; i + 1 < t.length; i += 2) {
+      units.add(be ? (t[i] << 8) | t[i + 1] : (t[i + 1] << 8) | t[i]);
+    }
+    return String.fromCharCodes(units);
+  }
+}
