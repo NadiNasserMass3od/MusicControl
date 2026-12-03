@@ -151,6 +151,17 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
               ),
+              ListTile(
+                title: Text(tr('إعادة ضبط الترتيب')),
+                subtitle: Text(tr('يرجع كل الترتيبات للافتراضي'), style: accent),
+                onTap: () async {
+                  await AppSettings.resetSorts();
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(tr('اترجعت كل الترتيبات للافتراضي'))),
+                  );
+                },
+              ),
               ValueListenableBuilder<bool>(
                 valueListenable: AppSettings.searchLyrics,
                 builder: (context, v, _) => SwitchListTile(

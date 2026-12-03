@@ -36,16 +36,34 @@ class SongList extends StatelessWidget {
         ),
       );
     }
-    return IndexedListView(
-      count: songs.length,
-      showRail: rail,
-      nameOf: (i) => songs[i].title,
-      itemBuilder: (context, i) => SongTile(
-        song: songs[i],
-        onTap: () => playFrom(context, songs, i),
-        onRemove: onRemove == null ? null : () => onRemove!(songs[i]),
-      ),
-    );
+    return ValueListenableBuilder<int>(
+            valueListenable: selectionTick,
+            builder: (context, _, __) => IndexedListView(
+              count: songs.length,
+              showRail: rail,
+              nameOf: (i) => songs[i].title,
+              itemBuilder: (context, i) {
+                final song = songs[i];
+                return SongTile(
+                  song: song,
+                  selected: selection.hasSong(song.id),
+                  onLongPress: () {
+                    selection.toggleSong(song.id);
+                    selectionChanged();
+                  },
+                  onTap: () {
+                    if (selection.active) {
+                      selection.toggleSong(song.id);
+                      selectionChanged();
+                      return;
+                    }
+                    playFrom(context, songs, i);
+                  },
+                  onRemove: onRemove == null ? null : () => onRemove!(song),
+                );
+              },
+            ),
+          );
   }
 }
 

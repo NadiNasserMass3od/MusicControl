@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/messages.dart';
 import 'core/mini_route_watch.dart';
 import 'ui/mini_player.dart';
+import 'ui/widgets.dart' show SelectionBar;
 import 'core/settings.dart';
 import 'ui/home_page.dart';
 
@@ -28,31 +29,37 @@ class MusicControlApp extends StatelessWidget {
       scaffoldMessengerKey: messengerKey,
       navigatorKey: navKey,
       navigatorObservers: [MiniRouteWatch()],
-      builder: (context, child) => ValueListenableBuilder<bool>(
-        valueListenable: MiniRouteWatch.showGlobalMini,
-        builder: (context, show, _) {
-          final body = child ?? const SizedBox.shrink();
-          if (!show) return body;
-          final mq = MediaQuery.of(context);
-          return Column(
-            children: [
-              Expanded(
-                child: MediaQuery(
-                  data: mq.copyWith(
-                    padding: mq.padding.copyWith(bottom: 0),
-                    viewPadding: mq.viewPadding.copyWith(bottom: 0),
+      builder: (context, child) {
+        final body = child ?? const SizedBox.shrink();
+        return ValueListenableBuilder<bool>(
+          valueListenable: MiniRouteWatch.showGlobalMini,
+          builder: (context, show, _) {
+            final mq = MediaQuery.of(context);
+            final content = show
+                ? MediaQuery(
+                    data: mq.copyWith(
+                      padding: mq.padding.copyWith(bottom: 0),
+                      viewPadding: mq.viewPadding.copyWith(bottom: 0),
+                    ),
+                    child: body,
+                  )
+                : body;
+            return Column(
+              children: [
+                Expanded(child: content),
+                // Rows picked with a long press are played from here, so the
+                // bar sits above the mini player on every screen.
+                const SelectionBar(),
+                if (show)
+                  Material(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    child: const SafeArea(top: false, child: MiniPlayer()),
                   ),
-                  child: body,
-                ),
-              ),
-              Material(
-                color: Theme.of(context).scaffoldBackgroundColor,
-                child: const SafeArea(top: false, child: MiniPlayer()),
-              ),
-            ],
-          );
-        },
-      ),
+              ],
+            );
+          },
+        );
+      },
       locale: Locale(lang),
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [

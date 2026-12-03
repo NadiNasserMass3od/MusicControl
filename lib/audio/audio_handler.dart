@@ -172,6 +172,46 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
     _saveResume();
   }
 
+  /// Reorders the queue by [by] (title, artist, album, added, duration),
+  /// keeping the song that is playing right where it belongs in the new order.
+  Future<void> sortQueue(String by) async {
+    final items = [...queue.value];
+    if (items.length < 2) return;
+    int addedOf(MediaItem m) {
+      final v = m.extras?['added'];
+      return v is int ? v : 0;
+    }
+
+    int cmp(MediaItem a, MediaItem b) {
+      switch (by) {
+        case 'artist':
+          return (a.artist ?? '').toLowerCase().compareTo((b.artist ?? '').toLowerCase());
+        case 'album':
+          return (a.album ?? '').toLowerCase().compareTo((b.album ?? '').toLowerCase());
+        case 'added':
+          return addedOf(b).compareTo(addedOf(a));
+        case 'duration':
+          return (a.duration ?? Duration.zero).compareTo(b.duration ?? Duration.zero);
+        default:
+          return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      }
+    }
+
+    final order = List<int>.generate(items.length, (i) => i)
+      ..sort((x, y) => cmp(items[x], items[y]));
+    final work = List<int>.generate(items.length, (i) => i);
+    for (var i = 0; i < order.length; i++) {
+      final want = order[i];
+      final j = work.indexOf(want);
+      if (j == i) continue;
+      work.removeAt(j);
+      work.insert(i, want);
+      await _player.moveAudioSource(j, i);
+    }
+    queue.add([for (final i in work) items[i]]);
+    _saveResume();
+  }
+
   Future<void> clearQueue() async {
     await _player.stop();
     await _player.clearAudioSources();
@@ -246,7 +286,7 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
         artist: s.artist.isEmpty ? null : s.artist,
         album: s.album.isEmpty ? null : s.album,
         duration: Duration(milliseconds: s.durationMs),
-        extras: {'songId': s.id, 'path': s.path},
+        extras: {'songId': s.id, 'path': s.path, 'added': s.dateAddedSec},
       );
 
   AudioSource _sourceFor(Song s) => AudioSource.uri(Uri.file(s.path), tag: s.id);

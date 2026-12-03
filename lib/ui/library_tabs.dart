@@ -300,6 +300,7 @@ class FoldersTab extends StatelessWidget {
                   },
                   open: open,
                   rail: by == 'name',
+                  selectable: true,
                   emptyText: tr('مفيش مجلدات ظاهرة. من النقط التلاتة تقدر تظهرها.'),
                   metaOf: (g) => tr('${g.subFolders} مجلد | ${g.songs.length} أغنية'),
                 ),
@@ -323,6 +324,7 @@ class _GroupList extends StatelessWidget {
     this.header,
     this.onGroupTap,
     this.emptyText = 'مفيش حاجة لسه',
+    this.selectable = false,
   });
 
   final List<_Group> groups;
@@ -334,17 +336,23 @@ class _GroupList extends StatelessWidget {
   final void Function(_Group g)? onGroupTap;
   final String emptyText;
 
+  /// Long press picks folders, to play several of them at once.
+  final bool selectable;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final list = groups.isEmpty
         ? Center(child: Text(tr(emptyText)))
-        : IndexedListView(
+        : ValueListenableBuilder<int>(
+            valueListenable: selectionTick,
+            builder: (context, _, __) => IndexedListView(
             count: groups.length,
             showRail: rail,
             nameOf: (i) => groups[i].name,
             itemBuilder: (context, i) {
               final g = groups[i];
+              final picked = selectable && selection.hasFolder(g.path);
               return Container(
                 decoration: BoxDecoration(
                   border: Border(
@@ -353,7 +361,11 @@ class _GroupList extends StatelessWidget {
                 ),
                 child: ListTile(
                   contentPadding: EdgeInsetsDirectional.only(start: Gap.page, end: 12),
-                  leading: ArtTile(child: Icon(icon, color: scheme.onSurface)),
+                  selected: picked,
+                  selectedTileColor: scheme.primary.withValues(alpha: 0.08),
+                  leading: picked
+                      ? Icon(Icons.check_circle_rounded, size: 30, color: scheme.primary)
+                      : ArtTile(child: Icon(icon, color: scheme.onSurface)),
                   title: Text(
                     g.name,
                     maxLines: 1,
@@ -361,19 +373,35 @@ class _GroupList extends StatelessWidget {
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(metaOf(g), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  onTap: onGroupTap != null
-                      ? () => onGroupTap!(g)
-                      : () => open(
-                    g.name,
-                    SongList(songs: g.songs),
-                    onPlayAll: () => playFrom(context, g.songs, 0),
-                    count: g.songs.length,
-                    songs: g.songs,
-                    crumbs: g.path.isEmpty ? null : _crumbsOf(g.path),
-                  ),
+                  onLongPress: selectable
+                      ? () {
+                          selection.toggleFolder(g.path);
+                          selectionChanged();
+                        }
+                      : null,
+                  onTap: () {
+                    if (selectable && selection.active) {
+                      selection.toggleFolder(g.path);
+                      selectionChanged();
+                      return;
+                    }
+                    if (onGroupTap != null) {
+                      onGroupTap!(g);
+                      return;
+                    }
+                    open(
+                      g.name,
+                      SongList(songs: g.songs),
+                      onPlayAll: () => playFrom(context, g.songs, 0),
+                      count: g.songs.length,
+                      songs: g.songs,
+                      crumbs: g.path.isEmpty ? null : _crumbsOf(g.path),
+                    );
+                  },
                 ),
               );
             },
+          ),
           );
     if (header == null) return list;
     return Column(children: [header!, Expanded(child: list)]);
@@ -496,7 +524,11 @@ class _FolderLevel extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return ValueListenableBuilder<String>(
       valueListenable: AppSettings.songSort,
-      builder: (context, by, _) {
+      builder: (context, globalBy, _) =>
+          ValueListenableBuilder<Map<String, String>>(
+        valueListenable: AppSettings.folderSorts,
+        builder: (context, sorts, _) {
+            final by = sorts[path] ?? globalBy;
             final subs = <String, List<Song>>{};
             final direct = <Song>[];
             final prefix = '$path/';
@@ -514,7 +546,9 @@ class _FolderLevel extends StatelessWidget {
             if (names.isEmpty && shown.isEmpty) {
               return Center(child: Text(tr('مفيش حاجة هنا')));
             }
-            return ListView(
+            return ValueListenableBuilder<int>(
+              valueListenable: selectionTick,
+              builder: (context, _, __) => ListView(
               children: [
                 for (final name in names)
                   Container(
@@ -525,7 +559,11 @@ class _FolderLevel extends StatelessWidget {
                     ),
                     child: ListTile(
                       contentPadding: EdgeInsetsDirectional.only(start: Gap.page, end: 12),
-                      leading: ArtTile(child: Icon(Icons.folder_outlined, color: scheme.onSurface)),
+                      selected: selection.hasFolder('$prefix$name'),
+                      selectedTileColor: scheme.primary.withValues(alpha: 0.08),
+                      leading: selection.hasFolder('$prefix$name')
+                          ? Icon(Icons.check_circle_rounded, size: 30, color: scheme.primary)
+                          : ArtTile(child: Icon(Icons.folder_outlined, color: scheme.onSurface)),
                       title: Text(
                         name,
                         maxLines: 1,
@@ -537,22 +575,50 @@ class _FolderLevel extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      onTap: () => open(
-                        name,
-                        _FolderLevel(path: '$prefix$name', all: all, open: open),
-                        onPlayAll: () => playFrom(context, subs[name]!, 0),
-                        count: subs[name]!.length,
-                        songs: subs[name]!,
-                        crumbs: _crumbsOf('$prefix$name'),
-                        folderPath: '$prefix$name',
-                      ),
+                      onLongPress: () {
+                        selection.toggleFolder('$prefix$name');
+                        selectionChanged();
+                      },
+                      onTap: () {
+                        if (selection.active) {
+                          selection.toggleFolder('$prefix$name');
+                          selectionChanged();
+                          return;
+                        }
+                        open(
+                          name,
+                          _FolderLevel(path: '$prefix$name', all: all, open: open),
+                          onPlayAll: () => playFrom(context, subs[name]!, 0),
+                          count: subs[name]!.length,
+                          songs: subs[name]!,
+                          crumbs: _crumbsOf('$prefix$name'),
+                          folderPath: '$prefix$name',
+                        );
+                      },
                     ),
                   ),
                 for (var i = 0; i < shown.length; i++)
-                  SongTile(song: shown[i], onTap: () => playFrom(context, shown, i)),
+                  SongTile(
+                    song: shown[i],
+                    selected: selection.hasSong(shown[i].id),
+                    onLongPress: () {
+                      selection.toggleSong(shown[i].id);
+                      selectionChanged();
+                    },
+                    onTap: () {
+                      if (selection.active) {
+                        selection.toggleSong(shown[i].id);
+                        selectionChanged();
+                        return;
+                      }
+                      playFrom(context, shown, i);
+                    },
+                  ),
               ],
+            ),
             );
-      },
+        },
+      ),
     );
   }
 

@@ -10,11 +10,47 @@ import 'now_playing_page.dart';
 import 'queue_page.dart';
 
 /// Pill-shaped player bar: cover, title, previous, play/pause, next, queue.
-class MiniPlayer extends StatelessWidget {
+class MiniPlayer extends StatefulWidget {
   const MiniPlayer({super.key, this.force = false});
 
   /// Ignore the "show mini player" setting (used by the app-wide bar).
   final bool force;
+
+  @override
+  State<MiniPlayer> createState() => _MiniPlayerState();
+}
+
+class _MiniPlayerState extends State<MiniPlayer> {
+  double _from = 0;
+  bool _pushed = false;
+
+  void _start(DragStartDetails _) {
+    _from = playerDrag.value;
+    _pushed = false;
+  }
+
+  /// Pulling the bar up opens the player as the finger moves.
+  void _update(DragUpdateDetails d) {
+    final h = MediaQuery.of(context).size.height;
+    _from = (_from - d.delta.dy / h).clamp(0.0, 1.0);
+    if (_from <= 0) return;
+    if (!_pushed) {
+      _pushed = true;
+      openPlayer(context, animateIn: false, from: _from);
+      return;
+    }
+    playerDrag.value = _from;
+  }
+
+  void _end(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    final open = v < -600 || (v.abs() <= 600 && playerDrag.value > 0.35);
+    if (!_pushed) {
+      if (open) openPlayer(context, animateIn: true);
+      return;
+    }
+    playerSettle?.call(open ? 1 : 0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,13 +107,13 @@ class MiniPlayer extends StatelessWidget {
             borderRadius: BorderRadius.circular(32),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: () => navKey.currentState?.push(
-                MaterialPageRoute<void>(
-                  settings: RouteSettings(name: '/now'),
-                  builder: (_) => NowPlayingPage(),
-                ),
-              ),
-              child: SizedBox(
+              onTap: () => openPlayer(context),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onVerticalDragStart: _start,
+                onVerticalDragUpdate: _update,
+                onVerticalDragEnd: _end,
+                child: SizedBox(
                 height: 64,
                 child: Directionality(
                   textDirection: TextDirection.ltr,
@@ -153,6 +189,7 @@ class MiniPlayer extends StatelessWidget {
                     ),
                     SizedBox(width: 6),
                   ],
+                ),
                 ),
                 ),
               ),

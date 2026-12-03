@@ -201,6 +201,13 @@ const Map<String, String> _en = {
   'مفيش أغاني هنا': 'No songs here',
   'كل الأغاني دي في المفضلة خلاص': 'All of these are already in favorites',
   'الخدمة مشغولة، جرب بعد شوية': 'The service is busy, try again in a moment',
+  'تشغيل المحدد': 'Play selected',
+  'إعادة ضبط الترتيب': 'Reset sorting',
+  'يرجع كل الترتيبات للافتراضي': 'Puts every sort back to the default',
+  'اترجعت كل الترتيبات للافتراضي': 'All sorts are back to the default',
+  'كلمات من غير توقيت': 'Lyrics without timing',
+  'المصدر مبعتش توقيت للكلمات، فمفيش سطر بيتحدد': 'The source sent no timing, so no line is highlighted',
+  'قائمة مؤقتة': 'Temporary queue',
 };
 
 /// Pieces of sentences that contain numbers or names.
@@ -250,6 +257,7 @@ const Map<String, String> _frag = {
   'تعطلت خطوة "': 'Step "',
   '" أكتر من ': '" took more than ',
   ' للمفضلة': ' to favorites',
+  ' محدد': ' selected',
 };
 
 List<MapEntry<String, String>>? _fragSorted;

@@ -51,6 +51,8 @@ class SongTile extends StatelessWidget {
     this.trailingText,
     this.subtitleText,
     this.onRemove,
+    this.selected = false,
+    this.onLongPress,
   });
 
   final Song song;
@@ -64,6 +66,12 @@ class SongTile extends StatelessWidget {
 
   /// When set, the menu gets a "remove from this list" entry.
   final VoidCallback? onRemove;
+
+  /// Ticked while the user is picking several rows.
+  final bool selected;
+
+  /// Long press starts picking rows.
+  final VoidCallback? onLongPress;
 
   Widget _noArt(BuildContext context) => Container(
         decoration: BoxDecoration(
@@ -88,7 +96,16 @@ class SongTile extends StatelessWidget {
       child: ListTile(
       contentPadding: EdgeInsetsDirectional.only(start: Gap.page, end: 4),
       onTap: onTap,
-      leading: ValueListenableBuilder<bool>(
+      onLongPress: onLongPress,
+      selected: selected,
+      selectedTileColor: scheme.primary.withValues(alpha: 0.08),
+      leading: selected
+          ? SizedBox(
+              width: Gap.tile,
+              height: Gap.tile,
+              child: Icon(Icons.check_circle_rounded, size: 30, color: scheme.primary),
+            )
+          : ValueListenableBuilder<bool>(
         valueListenable: AppSettings.showArtwork,
         builder: (context, show, _) => SizedBox(
         width: Gap.tile,

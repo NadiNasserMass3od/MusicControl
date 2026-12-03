@@ -5,15 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart' show LoopMode;
 import 'package:on_audio_query_pluse/on_audio_query.dart';
 
+import '../core/messages.dart' show navKey;
 import '../core/settings.dart';
+import '../data/lyrics_service.dart' show LrcLine, parseLrc;
 import '../data/database.dart';
-import 'songs_tab.dart' show SongList;
 import 'playlist_sheet.dart';
 import 'settings_page.dart';
 import '../data/queries.dart';
 import '../main.dart';
 import 'song_picker_page.dart';
 import 'song_tile.dart' show withAudio, showMessage, formatDuration;
+import 'library_tabs.dart' show GroupPage;
 import 'lyrics_page.dart';
 import 'queue_page.dart';
 import 'trim_page.dart';
@@ -24,18 +26,105 @@ String _fmt(Duration d) {
   return '$m:$s';
 }
 
+/// 0 = only the mini player shows, 1 = the player is fully open. A drag moves
+/// it, so the sheet follows the finger instead of jumping.
+final ValueNotifier<double> playerDrag = ValueNotifier<double>(1);
+
+/// Set while the player is open, so a drag that started on the mini player can
+/// finish smoothly: 1 opens, 0 closes and pops.
+void Function(double target)? playerSettle;
+
+/// Pushes the player. [animateIn] is false when the finger already opened it.
+void openPlayer(BuildContext context, {bool animateIn = true, double from = 0}) {
+  playerDrag.value = from;
+  navKey.currentState?.push(PlayerRoute(animateIn: animateIn));
+}
+
+/// Zero-length route: the sheet draws its own slide, driven by [playerDrag].
+class PlayerRoute extends PageRouteBuilder<void> {
+  PlayerRoute({required bool animateIn})
+      : super(
+          settings: const RouteSettings(name: '/now'),
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          opaque: false,
+          barrierColor: Colors.transparent,
+          pageBuilder: (_, __, ___) => NowPlayingPage(animateIn: animateIn),
+        );
+}
+
 class NowPlayingPage extends StatefulWidget {
-  const NowPlayingPage({super.key});
+  const NowPlayingPage({super.key, this.animateIn = true});
+
+  /// False when the user dragged the player open.
+  final bool animateIn;
 
   @override
   State<NowPlayingPage> createState() => _NowPlayingPageState();
 }
 
-class _NowPlayingPageState extends State<NowPlayingPage> {
+class _NowPlayingPageState extends State<NowPlayingPage>
+    with SingleTickerProviderStateMixin {
   bool _lyricsView = false;
   bool _volume = false;
-  String? _drillTitle;
-  List<Song>? _drillSongs;
+  double _dragFrom = 1;
+
+  late final AnimationController _anim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  )..addListener(() => playerDrag.value = _anim.value);
+
+  @override
+  void initState() {
+    super.initState();
+    playerSettle = _settle;
+    if (widget.animateIn) {
+      _anim.value = 0;
+      _anim.animateTo(1, curve: Curves.easeOut);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (playerSettle == _settle) playerSettle = null;
+    _anim.dispose();
+    super.dispose();
+  }
+
+  /// Slides the sheet to [target]; closing pops the page when it gets there.
+  Future<void> _settle(double target) async {
+    final from = playerDrag.value;
+    if ((from - target).abs() < 0.01) {
+      if (target == 0 && mounted) Navigator.of(context).pop();
+      return;
+    }
+    _anim.stop();
+    _anim.value = from;
+    final ms = (260 * (target - from).abs()).round().clamp(90, 320);
+    await _anim.animateTo(
+      target,
+      duration: Duration(milliseconds: ms),
+      curve: Curves.easeOut,
+    );
+    if (target == 0 && mounted) Navigator.of(context).pop();
+  }
+
+  void _dragStart(DragStartDetails _) {
+    _anim.stop();
+    _dragFrom = playerDrag.value;
+  }
+
+  void _dragUpdate(DragUpdateDetails d) {
+    final h = MediaQuery.of(context).size.height;
+    _dragFrom = (_dragFrom - d.delta.dy / h).clamp(0.0, 1.0);
+    playerDrag.value = _dragFrom;
+  }
+
+  void _dragEnd(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    final open = v < -600 || (v.abs() <= 600 && playerDrag.value > 0.75);
+    _settle(open ? 1 : 0);
+  }
 
   Future<Song?> _current() async {
     final id = audioHandler.mediaItem.value?.extras?['songId'];
@@ -182,11 +271,15 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
     final name = album ? song.album : song.artist;
     final list = all.where((s) => (album ? s.album : s.artist) == name).toList();
     if (!mounted || list.isEmpty) return;
-    setState(() {
-      _drillTitle = name.isEmpty ? '-' : name;
-      _drillSongs = list;
-      _lyricsView = false;
-    });
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: RouteSettings(name: album ? '/player/album' : '/player/artist'),
+        builder: (_) => GroupPage(
+          title: name.isEmpty ? tr('غير معروف') : name,
+          songs: list,
+        ),
+      ),
+    );
   }
 
   void _menu(String v) {
@@ -217,12 +310,34 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<double>(
+      valueListenable: playerDrag,
+      builder: (context, p, _) {
+        final h = MediaQuery.of(context).size.height;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: () => _settle(0),
+                child: ColoredBox(color: Colors.black.withValues(alpha: 0.35 * p)),
+              ),
+            ),
+            Positioned.fill(
+              child: Transform.translate(
+                offset: Offset(0, (1 - p) * h),
+                child: _page(context),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _page(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onVerticalDragEnd: (d) {
-        if ((d.primaryVelocity ?? 0) > 400) Navigator.of(context).maybePop();
-      },
       child: Scaffold(
         body: Container(
           decoration: BoxDecoration(
@@ -245,14 +360,30 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                     : null;
                 return Column(
                   children: [
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(8, 4, 8, 0),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onVerticalDragStart: _dragStart,
+                      onVerticalDragUpdate: _dragUpdate,
+                      onVerticalDragEnd: _dragEnd,
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 4,
+                            margin: const EdgeInsets.only(top: 6),
+                            decoration: BoxDecoration(
+                              color: scheme.onSurfaceVariant.withValues(alpha: 0.35),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          Padding(
+                      padding: EdgeInsets.fromLTRB(8, 0, 8, 0),
                       child: Row(
                         children: [
                           IconButton(
                             tooltip: tr('تصغير'),
                             icon: Icon(Icons.keyboard_arrow_down_rounded, size: 32),
-                            onPressed: () => Navigator.of(context).maybePop(),
+                            onPressed: () => _settle(0),
                           ),
                           Spacer(),
                           IconButton(
@@ -277,6 +408,9 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
                           ),
                         ],
                       ),
+                          ),
+                        ],
+                      ),
                     ),
                     Expanded(
                       child: item == null
@@ -295,7 +429,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
 
   Widget _body(BuildContext context, MediaItem item, int? songId) {
     final scheme = Theme.of(context).colorScheme;
-    final lyricsOn = _lyricsView && songId != null && _drillSongs == null;
+    final lyricsOn = _lyricsView && songId != null;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -305,32 +439,7 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: _drillSongs != null
-                      ? Column(
-                          children: [
-                            Row(
-                              children: [
-                                IconButton(
-                                  icon: Icon(Icons.close_rounded),
-                                  onPressed: () => setState(() {
-                                    _drillSongs = null;
-                                    _drillTitle = null;
-                                  }),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    _drillTitle ?? '',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Expanded(child: SongList(songs: _drillSongs!)),
-                          ],
-                        )
-                      : _lyricsView && songId != null
+                  child: _lyricsView && songId != null
                       ? _LyricsFace(songId: songId, onTap: () => _toggleLyrics(songId))
                       : GestureDetector(
                           onTap: () => _toggleLyrics(songId),
@@ -426,59 +535,188 @@ class _NowPlayingPageState extends State<NowPlayingPage> {
   }
 }
 
-/// Lyrics in place of the cover: centred, text size adjustable and remembered.
-class _LyricsFace extends StatelessWidget {
+/// Lyrics in place of the cover. Synced lyrics follow playback line by line;
+/// plain lyrics say so instead of pretending to follow.
+class _LyricsFace extends StatefulWidget {
   const _LyricsFace({required this.songId, required this.onTap});
 
   final int songId;
   final VoidCallback onTap;
 
   @override
+  State<_LyricsFace> createState() => _LyricsFaceState();
+}
+
+class _LyricsFaceState extends State<_LyricsFace> {
+  final ScrollController _scroll = ScrollController();
+  String _plain = '';
+  List<LrcLine> _lines = const [];
+  bool _loaded = false;
+  int _last = -1;
+  static const double _lineHeight = 46;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _LyricsFace old) {
+    super.didUpdateWidget(old);
+    if (old.songId != widget.songId) {
+      _last = -1;
+      _loaded = false;
+      _lines = const [];
+      _plain = '';
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final l = await db.getLyrics(widget.songId);
+      if (!mounted) return;
+      setState(() {
+        _plain = l?.plain ?? '';
+        final synced = l?.synced;
+        _lines = (synced == null || synced.trim().isEmpty)
+            ? const <LrcLine>[]
+            : parseLrc(synced);
+        _loaded = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loaded = true);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Lyric?>(
-      future: db.getLyrics(songId),
-      builder: (context, snap) {
-        final text = snap.data?.plain ?? '';
-        return Column(
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton(
-                  tooltip: tr('تصغير الخط'),
-                  icon: Icon(Icons.text_decrease_rounded),
-                  onPressed: () => AppSettings.setLyricsFontSize(
-                    AppSettings.lyricsFontSize.value - 2,
-                  ),
-                ),
-                IconButton(
-                  tooltip: tr('تكبير الخط'),
-                  icon: Icon(Icons.text_increase_rounded),
-                  onPressed: () => AppSettings.setLyricsFontSize(
-                    AppSettings.lyricsFontSize.value + 2,
-                  ),
-                ),
-              ],
+            IconButton(
+              tooltip: tr('تصغير الخط'),
+              icon: Icon(Icons.text_decrease_rounded),
+              onPressed: () => AppSettings.setLyricsFontSize(
+                AppSettings.lyricsFontSize.value - 2,
+              ),
             ),
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onTap,
-                child: Center(
-                  child: SingleChildScrollView(
-                    child: ValueListenableBuilder<double>(
-                      valueListenable: AppSettings.lyricsFontSize,
-                      builder: (context, size, _) => Text(
-                        text,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: size, height: 1.8, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-                ),
+            IconButton(
+              tooltip: tr('تكبير الخط'),
+              icon: Icon(Icons.text_increase_rounded),
+              onPressed: () => AppSettings.setLyricsFontSize(
+                AppSettings.lyricsFontSize.value + 2,
               ),
             ),
           ],
+        ),
+        Expanded(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onTap,
+            child: !_loaded
+                ? const Center(child: CircularProgressIndicator())
+                : _lines.isEmpty
+                    ? _plainView(scheme)
+                    : _synced(scheme),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _plainView(ColorScheme scheme) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(
+            tr('كلمات من غير توقيت'),
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            child: ValueListenableBuilder<double>(
+              valueListenable: AppSettings.lyricsFontSize,
+              builder: (context, size, _) => Text(
+                _plain,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: size,
+                  height: 1.8,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _synced(ColorScheme scheme) {
+    return StreamBuilder<Duration>(
+      stream: AudioService.position,
+      builder: (context, snap) {
+        final pos = snap.data ?? Duration.zero;
+        var current = -1;
+        for (var i = 0; i < _lines.length; i++) {
+          if (_lines[i].time <= pos) {
+            current = i;
+          } else {
+            break;
+          }
+        }
+        if (current != _last && current >= 0) {
+          _last = current;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!_scroll.hasClients) return;
+            final target = current * _lineHeight -
+                _scroll.position.viewportDimension / 2 +
+                _lineHeight / 2;
+            _scroll.animateTo(
+              target.clamp(0.0, _scroll.position.maxScrollExtent),
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOut,
+            );
+          });
+        }
+        return ListView.builder(
+          controller: _scroll,
+          itemCount: _lines.length,
+          itemExtent: _lineHeight,
+          itemBuilder: (context, i) {
+            final active = i == current;
+            return InkWell(
+              onTap: () => audioHandler.seek(_lines[i].time),
+              child: Center(
+                child: Text(
+                  _lines[i].text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: active ? 20 : 16,
+                    fontWeight: active ? FontWeight.bold : FontWeight.normal,
+                    color: active
+                        ? scheme.primary
+                        : scheme.onSurface.withValues(alpha: 0.65),
+                  ),
+                ),
+              ),
+            );
+          },
         );
       },
     );

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:on_audio_query_pluse/on_audio_query.dart';
 
+import '../core/settings.dart';
 import '../main.dart';
 import 'widgets.dart';
 import 'song_picker_page.dart';
@@ -79,28 +80,18 @@ class QueuePage extends StatelessWidget {
               final scheme = Theme.of(context).colorScheme;
               return Column(
                 children: [
-                  Padding(
-                    padding: EdgeInsetsDirectional.fromSTEB(Gap.page, 8, Gap.page, 4),
-                    child: SizedBox(
-                      height: 40,
-                      child: Row(
-                        children: [
-                          Icon(Icons.sort_rounded, color: scheme.onSurfaceVariant),
-                          SizedBox(width: 10),
-                          Text(
-                            tr('ترتيب مخصص'),
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                          Spacer(),
-                          Text(
-                            '${(current ?? 0) + 1}/${items.length}',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
+                  ValueListenableBuilder<String>(
+                    valueListenable: AppSettings.queueSort,
+                    builder: (context, sortKey, _) => SortRow(
+                      label: tr(queueSortOptions[sortKey] ?? ''),
+                      countText: '${(current ?? 0) + 1}/${items.length}',
+                      options: queueSortOptions,
+                      current: sortKey,
+                      onPick: (k) {
+                        if (k == 'custom') return;
+                        AppSettings.setQueueSort(k);
+                        audioHandler.sortQueue(k);
+                      },
                     ),
                   ),
                   Expanded(

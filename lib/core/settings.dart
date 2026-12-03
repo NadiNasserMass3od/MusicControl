@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'i18n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,6 +33,16 @@ const songSortOptions = {
   'added': 'تاريخ الإضافة',
   'duration': 'المدة',
   'size': 'الحجم',
+};
+
+/// Sort choices for the queue. 'custom' keeps the order the user built.
+const queueSortOptions = {
+  'custom': 'ترتيب مخصص',
+  'title': 'الاسم',
+  'artist': 'الفنان',
+  'album': 'الألبوم',
+  'added': 'تاريخ الإضافة',
+  'duration': 'المدة',
 };
 
 const groupSortOptions = {
@@ -73,6 +85,14 @@ class AppSettings {
   static final ValueNotifier<Set<String>> hiddenFolders =
       ValueNotifier<Set<String>>(<String>{});
 
+  /// Sort chosen inside one folder, keyed by the folder path, so each folder
+  /// keeps its own choice.
+  static final ValueNotifier<Map<String, String>> folderSorts =
+      ValueNotifier<Map<String, String>>(<String, String>{});
+
+  /// Sort chosen for the queue: 'custom' or one of [queueSortOptions].
+  static final ValueNotifier<String> queueSort = ValueNotifier<String>('custom');
+
   /// Song ids already checked for lyrics inside the phone (file/.lrc).
   static Set<int> lyricsChecked = <int>{};
 
@@ -109,6 +129,15 @@ class AppSettings {
           .whereType<int>()
           .toSet();
       songSort.value = p.getString('songSort') ?? 'title';
+      queueSort.value = p.getString('queueSort') ?? 'custom';
+      try {
+        final fs = jsonDecode(p.getString('folderSorts') ?? '{}');
+        folderSorts.value = (fs is Map)
+            ? {for (final e in fs.entries) '${e.key}': '${e.value}'}
+            : <String, String>{};
+      } catch (_) {
+        folderSorts.value = <String, String>{};
+      }
       groupSort.value = p.getString('groupSort') ?? 'name';
       searchLyrics.value = p.getBool('searchLyrics') ?? true;
       foldersTree.value = p.getBool('foldersTree') ?? false;
@@ -223,6 +252,38 @@ class AppSettings {
   static Future<void> setGroupSort(String v) async {
     groupSort.value = v;
     await _prefs?.setString('groupSort', v);
+  }
+
+  /// The sort used inside [path]: the folder's own choice, else the global one.
+  static String sortForFolder(String path) =>
+      folderSorts.value[path] ?? songSort.value;
+
+  static Future<void> setFolderSort(String path, String v) async {
+    final next = {...folderSorts.value};
+    if (v == songSort.value) {
+      next.remove(path);
+    } else {
+      next[path] = v;
+    }
+    folderSorts.value = next;
+    await _prefs?.setString('folderSorts', jsonEncode(next));
+  }
+
+  static Future<void> setQueueSort(String v) async {
+    queueSort.value = v;
+    await _prefs?.setString('queueSort', v);
+  }
+
+  /// Puts every sort back to its default, in every folder too.
+  static Future<void> resetSorts() async {
+    songSort.value = 'title';
+    groupSort.value = 'name';
+    queueSort.value = 'custom';
+    folderSorts.value = <String, String>{};
+    await _prefs?.setString('songSort', 'title');
+    await _prefs?.setString('groupSort', 'name');
+    await _prefs?.setString('queueSort', 'custom');
+    await _prefs?.setString('folderSorts', '{}');
   }
 
   static SharedPreferences? get prefs => _prefs;

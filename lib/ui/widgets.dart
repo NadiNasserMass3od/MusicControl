@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/database.dart' show Song;
 import '../core/i18n.dart';
 import '../core/settings.dart';
+import '../main.dart' show db;
 import 'song_tile.dart' show playFrom, showMessage;
 import 'songs_tab.dart' show SongList, SongsTab;
 
@@ -365,6 +366,118 @@ class SearchScope {
 
 final ValueNotifier<SearchScope?> searchScope = ValueNotifier<SearchScope?>(null);
 
+/// Rows the user picked with a long press: songs or whole folders. They are
+/// played together once, as a temporary queue; nothing is saved.
+class Selection {
+  final Set<int> songs = <int>{};
+  final Set<String> folders = <String>{};
+
+  void clear() {
+    songs.clear();
+    folders.clear();
+  }
+
+  bool get active => songs.isNotEmpty || folders.isNotEmpty;
+  int get count => songs.length + folders.length;
+
+  bool hasSong(int id) => songs.contains(id);
+  bool hasFolder(String path) => folders.contains(path);
+
+  void toggleSong(int id) {
+    if (!songs.remove(id)) songs.add(id);
+  }
+
+  void toggleFolder(String path) {
+    if (!folders.remove(path)) folders.add(path);
+  }
+}
+
+final Selection selection = Selection();
+
+/// Bumped on every change of [selection], so bars and rows redraw.
+final ValueNotifier<int> selectionTick = ValueNotifier<int>(0);
+
+void selectionChanged() => selectionTick.value++;
+
+/// Every song picked right now: the chosen songs plus every song inside the
+/// chosen folders and their subfolders, in library order.
+Future<List<Song>> selectionSongs() async {
+  final all = await db.watchAllSongs().first;
+  return [
+    for (final s in all)
+      if (selection.hasSong(s.id) ||
+          selection.folders.any((f) => s.folder == f || s.folder.startsWith('$f/')))
+        s,
+  ];
+}
+
+/// Plays the current selection as one temporary queue.
+Future<void> playSelection(BuildContext context) async {
+  final list = await selectionSongs();
+  if (!context.mounted || list.isEmpty) return;
+  selection.clear();
+  selectionChanged();
+  await playFrom(context, list, 0);
+}
+
+/// Bar shown while rows are picked: close, how many, play.
+class SelectionBar extends StatelessWidget {
+  const SelectionBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ValueListenableBuilder<int>(
+      valueListenable: selectionTick,
+      builder: (context, _, __) {
+        if (!selection.active) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(Gap.page, 6, Gap.page, 6),
+          child: Material(
+            color: scheme.primaryContainer,
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(4, 2, 6, 2),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: tr('إلغاء'),
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () {
+                      selection.clear();
+                      selectionChanged();
+                    },
+                  ),
+                  Expanded(
+                    child: Text(
+                      tr('${selection.count} محدد'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                    ),
+                    onPressed: () => playSelection(context),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                    label: Text(tr('تشغيل المحدد')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// The folder in front of the user in the folders tab, so the hide-folders
 /// screen can list that level only. Null means the storage root.
 final ValueNotifier<String?> folderLevel = ValueNotifier<String?>(null);
@@ -479,38 +592,58 @@ class _DrillHostState extends State<DrillHost> {
     if (top.crumbs != null || songs == null) return top.body;
     return ValueListenableBuilder<String>(
       valueListenable: AppSettings.songSort,
-      builder: (context, by, _) => SongList(songs: SongsTab.sorted(songs, by)),
+      builder: (context, globalBy, _) =>
+          ValueListenableBuilder<Map<String, String>>(
+        valueListenable: AppSettings.folderSorts,
+        builder: (context, sorts, _) {
+          final by = top.folderPath == null
+              ? globalBy
+              : (sorts[top.folderPath] ?? globalBy);
+          return SongList(songs: SongsTab.sorted(songs, by));
+        },
+      ),
     );
   }
 
   Widget _sortRow(BuildContext context, _Entry top) {
     final songs = top.songs;
     if (songs == null) return const SizedBox.shrink();
+    final path = top.folderPath;
     return ValueListenableBuilder<String>(
       valueListenable: AppSettings.songSort,
-      builder: (context, by, _) => SortRow(
-        label: tr(songSortOptions[by] ?? ''),
-        countText: '',
-        options: songSortOptions,
-        current: by,
-        onPick: AppSettings.setSongSort,
-        actions: [
-          rowAction(
-            context,
-            Icons.favorite_border_rounded,
-            tr('إضافة كل الأغاني للمفضلة'),
-            songs.isEmpty ? null : () => favoriteAll(context, songs),
-          ),
-          rowAction(
-            context,
-            Icons.shuffle_rounded,
-            tr('تشغيل عشوائي'),
-            songs.isEmpty ? null : () => playFrom(context, [...songs]..shuffle(), 0),
-          ),
-        ],
+      builder: (context, globalBy, _) =>
+          ValueListenableBuilder<Map<String, String>>(
+        valueListenable: AppSettings.folderSorts,
+        builder: (context, sorts, _) {
+          final by = path == null ? globalBy : (sorts[path] ?? globalBy);
+          return SortRow(
+            label: tr(songSortOptions[by] ?? ''),
+            countText: '',
+            options: songSortOptions,
+            current: by,
+            onPick: path == null
+                ? AppSettings.setSongSort
+                : (k) => AppSettings.setFolderSort(path, k),
+            actions: [
+              rowAction(
+                context,
+                Icons.favorite_border_rounded,
+                tr('إضافة كل الأغاني للمفضلة'),
+                songs.isEmpty ? null : () => favoriteAll(context, songs),
+              ),
+              rowAction(
+                context,
+                Icons.shuffle_rounded,
+                tr('تشغيل عشوائي'),
+                songs.isEmpty ? null : () => playFrom(context, [...songs]..shuffle(), 0),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
+
 
   @override
   Widget build(BuildContext context) {

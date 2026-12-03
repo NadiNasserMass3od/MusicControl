@@ -199,10 +199,24 @@ class _LyricsPageState extends State<LyricsPage> {
   Widget _plainView() {
     return SingleChildScrollView(
       padding: EdgeInsets.all(20),
-      child: SelectableText(
-        _plain,
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 18, height: 1.9),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              tr('كلمات من غير توقيت'),
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          SelectableText(
+            _plain,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 18, height: 1.9),
+          ),
+        ],
       ),
     );
   }
