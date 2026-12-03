@@ -258,38 +258,7 @@ class FoldersTab extends StatelessWidget {
                   open: open,
                   rail: by == 'name',
                   emptyText: tr('مفيش مجلدات ظاهرة. من النقط التلاتة تقدر تظهرها.'),
-                  metaOf: (g) => g.subFolders > 0
-                      ? tr('${g.subFolders} مجلد | ${g.songs.length} أغنية')
-                      : tr('${g.songs.length} أغنية'),
-                  header: SizedBox(
-                    height: 196,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: EdgeInsetsDirectional.fromSTEB(Gap.page, 12, 8, 8),
-                      children: [
-                        StreamBuilder<List<Song>>(
-                          stream: db.watchRecentSongs(),
-                          builder: (c, r) => _card(
-                            c,
-                            open,
-                            tr('أضيفت مؤخراً'),
-                            r.data ?? <Song>[],
-                            Icons.schedule_rounded,
-                          ),
-                        ),
-                        StreamBuilder<List<SongCount>>(
-                          stream: db.watchMostPlayed(),
-                          builder: (c, r) => _card(
-                            c,
-                            open,
-                            tr('الأكثر تشغيلاً'),
-                            (r.data ?? <SongCount>[]).map((e) => e.song).toList(),
-                            Icons.trending_up_rounded,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  metaOf: (g) => tr('${g.subFolders} مجلد | ${g.songs.length} أغنية'),
                 ),
               ),
             ],

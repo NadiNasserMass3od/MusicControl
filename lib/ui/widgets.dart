@@ -54,10 +54,10 @@ Widget rowAction(BuildContext context, IconData icon, String tip, VoidCallback? 
   return IconButton(
     tooltip: tip,
     visualDensity: VisualDensity.compact,
-    constraints: const BoxConstraints(minWidth: 36, minHeight: 32),
+    constraints: const BoxConstraints(minWidth: 44, minHeight: 36),
     padding: EdgeInsets.zero,
-    iconSize: 22,
-    color: on ? Colors.redAccent : scheme.onSurfaceVariant,
+    iconSize: 26,
+    color: on ? Colors.redAccent : scheme.onSurface,
     icon: Icon(icon),
     onPressed: onTap,
   );
