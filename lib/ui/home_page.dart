@@ -31,7 +31,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _scanning = false;
   bool _askedBefore = false;
   bool _blocked = false;
-  int _index = 0;
 
   static Widget _tabBody(String key) => switch (key) {
         'songs' => const SongsTab(),
@@ -192,148 +191,82 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_allowed == false) return _permissionScreen();
-    return ValueListenableBuilder<Set<String>>(
-      valueListenable: AppSettings.hiddenTabs,
-      builder: (context, _, __) {
-        final tabs = AppSettings.visibleTabs;
-        // Up to 4 sections get their own button; the rest sit under "المزيد".
-        final main = tabs.length <= 5 ? tabs : tabs.sublist(0, 4);
-        final more = tabs.length <= 5 ? <TabDef>[] : tabs.sublist(4);
-        final count = main.length + (more.isEmpty ? 0 : 1);
-        final index = _index >= count ? 0 : _index;
-        final isMore = more.isNotEmpty && index == main.length;
-        final title = isMore ? 'المزيد' : main[index].title;
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(title),
-            actions: [
-              IconButton(
-                tooltip: 'بحث',
-                icon: const Icon(Icons.search_outlined),
-                onPressed: _openSearch,
-              ),
-              if (_scanning)
-                const Padding(
-                  padding: EdgeInsets.all(14),
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+    return ValueListenableBuilder<List<String>>(
+      valueListenable: AppSettings.tabOrder,
+      builder: (context, _, __) => ValueListenableBuilder<Set<String>>(
+        valueListenable: AppSettings.hiddenTabs,
+        builder: (context, _, __) {
+          final tabs = AppSettings.visibleTabs;
+          final scheme = Theme.of(context).colorScheme;
+          return DefaultTabController(
+            key: ValueKey(tabs.map((t) => t.key).join(',')),
+            length: tabs.length,
+            child: Scaffold(
+              appBar: AppBar(
+                title: const Text('الموسيقى'),
+                actions: [
+                  IconButton(
+                    tooltip: 'بحث',
+                    icon: const Icon(Icons.search_outlined),
+                    onPressed: _openSearch,
                   ),
-                )
-              else
-                IconButton(
-                  tooltip: 'تحديث المكتبة',
-                  icon: const Icon(Icons.refresh_outlined),
-                  onPressed: _rescan,
+                  if (_scanning)
+                    const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  else
+                    IconButton(
+                      tooltip: 'تحديث المكتبة',
+                      icon: const Icon(Icons.refresh_outlined),
+                      onPressed: _rescan,
+                    ),
+                  IconButton(
+                    tooltip: 'الإعدادات',
+                    icon: const Icon(Icons.settings_outlined),
+                    onPressed: _openSettings,
+                  ),
+                ],
+                bottom: TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  dividerColor: Colors.transparent,
+                  indicatorSize: TabBarIndicatorSize.label,
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  labelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  unselectedLabelStyle: const TextStyle(fontSize: 15),
+                  unselectedLabelColor: scheme.onSurfaceVariant,
+                  tabs: [for (final t in tabs) Tab(text: t.title, height: 44)],
                 ),
-              IconButton(
-                tooltip: 'الإعدادات',
-                icon: const Icon(Icons.settings_outlined),
-                onPressed: _openSettings,
               ),
-            ],
-          ),
-          bottomNavigationBar: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const MiniPlayer(),
-              NavigationBar(
-                selectedIndex: index,
-                onDestinationSelected: (i) => setState(() => _index = i),
-                destinations: [
-                  for (final t in main)
-                    NavigationDestination(
-                      icon: Icon(_iconFor(t.key)),
-                      selectedIcon: Icon(_iconFor(t.key, filled: true)),
-                      label: t.title,
+              bottomNavigationBar: const MiniPlayer(),
+              body: Column(
+                children: [
+                  const _Notices(),
+                  Expanded(
+                    child: Material(
+                      color: scheme.surfaceContainerLowest,
+                      borderRadius: BorderRadius.circular(28),
+                      clipBehavior: Clip.antiAlias,
+                      child: TabBarView(
+                        children: [
+                          for (final t in tabs)
+                            KeyedSubtree(key: ValueKey(t.key), child: _tabBody(t.key)),
+                        ],
+                      ),
                     ),
-                  if (more.isNotEmpty)
-                    const NavigationDestination(
-                      icon: Icon(Icons.grid_view_outlined),
-                      selectedIcon: Icon(Icons.grid_view_rounded),
-                      label: 'المزيد',
-                    ),
+                  ),
+                  const SizedBox(height: 8),
                 ],
               ),
-            ],
-          ),
-          body: Column(
-            children: [
-              const _Notices(),
-              Expanded(
-                child: Material(
-                  color: Theme.of(context).colorScheme.surfaceContainerLowest,
-                  borderRadius: BorderRadius.circular(28),
-                  clipBehavior: Clip.antiAlias,
-                  child: isMore
-                      ? _MoreList(
-                          tabs: more,
-                          builder: _tabBody,
-                        )
-                      : KeyedSubtree(
-                          key: ValueKey(main[index].key),
-                          child: _tabBody(main[index].key),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-IconData _iconFor(String key, {bool filled = false}) => switch (key) {
-      'songs' => filled ? Icons.music_note_rounded : Icons.music_note_outlined,
-      'albums' => filled ? Icons.album_rounded : Icons.album_outlined,
-      'artists' => filled ? Icons.person_rounded : Icons.person_outline_rounded,
-      'playlists' => filled ? Icons.queue_music_rounded : Icons.queue_music_outlined,
-      'folders' => filled ? Icons.folder_rounded : Icons.folder_outlined,
-      'lyrics' => filled ? Icons.lyrics_rounded : Icons.lyrics_outlined,
-      'mostPlayed' => filled ? Icons.trending_up_rounded : Icons.trending_up_outlined,
-      'recent' => filled ? Icons.schedule_rounded : Icons.schedule_outlined,
-      _ => filled ? Icons.search_rounded : Icons.search_outlined,
-    };
-
-/// The sections that did not fit in the bottom bar.
-class _MoreList extends StatelessWidget {
-  const _MoreList({required this.tabs, required this.builder});
-
-  final List<TabDef> tabs;
-  final Widget Function(String key) builder;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        for (final t in tabs)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Material(
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(20),
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                minVerticalPadding: 16,
-                leading: Icon(_iconFor(t.key, filled: true)),
-                title: Text(t.title),
-                trailing: const Icon(Icons.chevron_left_rounded),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(title: Text(t.title)),
-                      body: builder(t.key),
-                    ),
-                  ),
-                ),
-              ),
             ),
-          ),
-      ],
+          );
+        },
+      ),
     );
   }
 }

@@ -30,6 +30,10 @@ class AppSettings {
   static final ValueNotifier<Set<String>> hiddenTabs =
       ValueNotifier<Set<String>>(<String>{});
 
+  /// Order of the tabs, as the user arranged them.
+  static final ValueNotifier<List<String>> tabOrder =
+      ValueNotifier<List<String>>(allTabs.map((t) => t.key).toList());
+
   /// Sorting: songs by 'title' | 'artist' | 'added' | 'duration',
   /// albums/artists/folders by 'name' | 'count'.
   static final ValueNotifier<String> songSort = ValueNotifier<String>('title');
@@ -59,6 +63,8 @@ class AppSettings {
       final p = await SharedPreferences.getInstance();
       _prefs = p;
       hiddenTabs.value = (p.getStringList('hiddenTabs') ?? const <String>[]).toSet();
+      final saved = p.getStringList('tabOrder') ?? const <String>[];
+      tabOrder.value = _fullOrder(saved);
       hiddenFolders.value = (p.getStringList('hiddenFolders') ?? const <String>[]).toSet();
       lyricsChecked = (p.getStringList('lyricsChecked') ?? const <String>[])
           .map(int.tryParse)
@@ -75,9 +81,36 @@ class AppSettings {
     }
   }
 
+  /// Saved keys first (only known ones), then any tab not saved yet.
+  static List<String> _fullOrder(List<String> saved) {
+    final known = allTabs.map((t) => t.key).toSet();
+    final out = <String>[];
+    for (final k in saved) {
+      if (known.contains(k) && !out.contains(k)) out.add(k);
+    }
+    for (final t in allTabs) {
+      if (!out.contains(t.key)) out.add(t.key);
+    }
+    return out;
+  }
+
+  static TabDef _def(String key) => allTabs.firstWhere((t) => t.key == key);
+
+  /// Every tab in the user's order, hidden ones included (for settings).
+  static List<TabDef> get orderedTabs => tabOrder.value.map(_def).toList();
+
   static List<TabDef> get visibleTabs {
-    final list = allTabs.where((t) => !hiddenTabs.value.contains(t.key)).toList();
+    final list = orderedTabs.where((t) => !hiddenTabs.value.contains(t.key)).toList();
     return list.isEmpty ? [allTabs.first] : list;
+  }
+
+  static Future<void> moveTab(int oldIndex, int newIndex) async {
+    final next = [...tabOrder.value];
+    if (newIndex > oldIndex) newIndex -= 1;
+    final k = next.removeAt(oldIndex);
+    next.insert(newIndex, k);
+    tabOrder.value = next;
+    await _prefs?.setStringList('tabOrder', next);
   }
 
   static Future<void> setTabHidden(String key, bool hidden) async {

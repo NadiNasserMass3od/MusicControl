@@ -123,14 +123,6 @@ class _LyricsPageState extends State<LyricsPage> {
     }
   }
 
-  String get _sourceLabel => switch (_source) {
-        'lrc' => 'من ملف .lrc جنب الأغنية',
-        'tag' => 'من داخل ملف الأغنية',
-        'lrclib' => 'من LRCLIB (اتحفظت على موبايلك)',
-        'manual' => 'كتبتها بنفسك',
-        _ => '',
-      };
-
   @override
   Widget build(BuildContext context) {
     final hasText = _plain.isNotEmpty || _lines.isNotEmpty;
@@ -200,10 +192,6 @@ class _LyricsPageState extends State<LyricsPage> {
         if (_message != null) Padding(padding: const EdgeInsets.all(8), child: Text(_message!)),
         if (_fetching) const LinearProgressIndicator(),
         Expanded(child: _lines.isNotEmpty ? _synced() : _plainView()),
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: Text(_sourceLabel, style: Theme.of(context).textTheme.bodySmall),
-        ),
       ],
     );
   }

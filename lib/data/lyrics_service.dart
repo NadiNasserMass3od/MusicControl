@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'database.dart';
+import 'lyrics_sources.dart';
 
 class LyricsResult {
   const LyricsResult({required this.plain, this.synced, required this.source});
@@ -74,8 +75,13 @@ class LyricsCandidate {
     required this.seconds,
     required this.plain,
     this.synced,
+    this.source = 'LRCLIB',
+    this.url = '',
   });
 
+  /// Where the answer came from: LRCLIB, Genius, lyricsat, ...
+  final String source;
+  final String url;
   final String track;
   final String artist;
   final String album;
@@ -180,7 +186,47 @@ class LyricsService {
 
   /// Searches LRCLIB with the fields the user typed. Returns every answer
   /// that has lyrics, best first.
+  /// Sources that did not answer in the last [searchOnline] call.
+  List<String> lastFailed = const [];
+
+  /// True when the last answer came from the phone's cache.
+  bool lastFromCache = false;
+
+  /// LRCLIB first (synced lyrics), then the Arabic web sources. The merged
+  /// answer is cached on the phone, so a song is only looked up once.
   Future<List<LyricsCandidate>> searchOnline({
+    required String title,
+    String artist = '',
+    String album = '',
+    bool refresh = false,
+  }) async {
+    final key = LyricsCache.keyFor(title, artist, album);
+    lastFailed = const [];
+    lastFromCache = false;
+    if (!refresh) {
+      final cached = await LyricsCache.read(key);
+      if (cached != null && cached.isNotEmpty) {
+        lastFromCache = true;
+        return cached;
+      }
+    }
+    final all = <LyricsCandidate>[];
+    LyricsException? lrcError;
+    final web = WebLyricsSources.search(title, artist);
+    try {
+      all.addAll(await _searchLrclib(title: title, artist: artist, album: album));
+    } on LyricsException catch (e) {
+      lrcError = e;
+    }
+    final w = await web;
+    all.addAll(w.candidates);
+    lastFailed = w.failed;
+    if (all.isEmpty && lrcError != null && w.candidates.isEmpty) throw lrcError;
+    if (all.isNotEmpty) await LyricsCache.write(key, all);
+    return all;
+  }
+
+  Future<List<LyricsCandidate>> _searchLrclib({
     required String title,
     String artist = '',
     String album = '',

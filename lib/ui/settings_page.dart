@@ -14,18 +14,41 @@ class SettingsPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          const _Header('الأقسام الظاهرة'),
-          ValueListenableBuilder<Set<String>>(
-            valueListenable: AppSettings.hiddenTabs,
-            builder: (context, hidden, _) => _Group(
-              children: [
-                for (final t in allTabs)
-                  SwitchListTile(
-                    title: Text(t.title),
-                    value: !hidden.contains(t.key),
-                    onChanged: (v) => AppSettings.setTabHidden(t.key, !v),
-                  ),
-              ],
+          const _Header('الأقسام وترتيبها'),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text('اسحب المقبض لتغيير الترتيب. الأقسام بتظهر فوق بنفس الترتيب.'),
+          ),
+          ValueListenableBuilder<List<String>>(
+            valueListenable: AppSettings.tabOrder,
+            builder: (context, _, __) => ValueListenableBuilder<Set<String>>(
+              valueListenable: AppSettings.hiddenTabs,
+              builder: (context, hidden, _) {
+                final tabs = AppSettings.orderedTabs;
+                return _Group(
+                  children: [
+                    ReorderableListView(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      buildDefaultDragHandles: false,
+                      onReorder: AppSettings.moveTab,
+                      children: [
+                        for (var i = 0; i < tabs.length; i++)
+                          SwitchListTile(
+                            key: ValueKey(tabs[i].key),
+                            secondary: ReorderableDragStartListener(
+                              index: i,
+                              child: const Icon(Icons.drag_handle_rounded),
+                            ),
+                            title: Text(tabs[i].title),
+                            value: !hidden.contains(tabs[i].key),
+                            onChanged: (v) => AppSettings.setTabHidden(tabs[i].key, !v),
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+              },
             ),
           ),
           const SizedBox(height: 20),

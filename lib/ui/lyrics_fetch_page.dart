@@ -8,7 +8,7 @@ import '../data/lyrics_service.dart';
 import '../data/queries.dart';
 import '../main.dart';
 
-/// Form that asks LRCLIB with what the user types. Pre-filled from the file
+/// Form that asks LRCLIB and the Arabic web sources with what the user types. Pre-filled from the file
 /// tags, every field can be corrected. Tapping an answer saves it.
 /// Pops with true when saved.
 class LyricsFetchPage extends StatefulWidget {
@@ -44,7 +44,7 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
     super.dispose();
   }
 
-  Future<void> _search() async {
+  Future<void> _search({bool refresh = false}) async {
     if (!(_form.currentState?.validate() ?? false)) return;
     FocusScope.of(context).unfocus();
     setState(() {
@@ -57,11 +57,16 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
         title: _title.text.trim(),
         artist: _artist.text.trim(),
         album: _album.text.trim(),
+        refresh: refresh,
       );
       if (!mounted) return;
       setState(() {
         _results = r;
-        if (r.isEmpty) _message = 'مالقيتش كلمات بالبيانات دي. جرب تعدل الاسم أو تشيل الفنان.';
+        if (r.isEmpty) {
+          _message = 'مالقيتش كلمات بالبيانات دي. جرب تعدل الاسم أو تشيل الفنان.';
+        } else if (_service.lastFailed.isNotEmpty) {
+          _message = 'مصادر ماردتش: ${_service.lastFailed.join('، ')}';
+        }
       });
     } on LyricsException catch (e) {
       if (mounted) setState(() => _message = e.message);
@@ -82,7 +87,7 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
           songId: Value(widget.song.id),
           plain: Value(c.plain),
           synced: Value(c.synced),
-          source: const Value('lrclib'),
+          source: Value(c.source.toLowerCase()),
           fetchedAtMs: Value(DateTime.now().millisecondsSinceEpoch),
           textN: Value(normalizeArabic('$title $artist ${c.plain}')),
           title: Value(title),
@@ -187,6 +192,14 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
                 style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: _searching ? null : () => _search(refresh: true),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('بحث جديد (من غير الحفظ)'),
+              ),
+            ),
             for (final c in _results!)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
@@ -201,9 +214,35 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            c.track,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  c.track,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.primaryContainer,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  c.source,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: scheme.onPrimaryContainer,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 2),
                           Text(
