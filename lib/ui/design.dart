@@ -48,8 +48,8 @@ class AppCard extends StatelessWidget {
   });
 
   final List<Widget> children;
-  final EdgeInsets padding;
-  final EdgeInsets margin;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry margin;
   final bool divided;
 
   @override
