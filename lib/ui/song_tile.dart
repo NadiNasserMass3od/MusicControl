@@ -81,7 +81,7 @@ class SongTile extends StatelessWidget {
   Widget _noArt(BuildContext context) => Container(
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(
           Icons.music_note_rounded,
@@ -126,7 +126,7 @@ class SongTile extends StatelessWidget {
           size: 200,
           artworkWidth: Gap.tile,
           artworkHeight: Gap.tile,
-          artworkBorder: BorderRadius.circular(18),
+          artworkBorder: BorderRadius.circular(12),
           nullArtworkWidget: _noArt(context),
         ),
       ),
@@ -137,8 +137,8 @@ class SongTile extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
           color: playing ? scheme.primary : null,
         ),
       ),

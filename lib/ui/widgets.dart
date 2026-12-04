@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/database.dart' show Song;
 import '../data/queries.dart';
 import '../core/i18n.dart';
+import '../core/audio_tools.dart';
 import '../core/settings.dart';
 import '../main.dart' show db, audioHandler, ensureAudio;
 import 'playlist_sheet.dart';
@@ -10,9 +11,9 @@ import 'songs_tab.dart' show SongList, SongsTab;
 
 /// Spacing and type scale used everywhere, so screens line up.
 class Gap {
-  static const double page = 20; // side margin of lists
-  static const double tile = 64; // rounded square art
-  static const double row = 80; // list row height
+  static const double page = 16; // side margin of lists
+  static const double tile = 48; // rounded square art
+  static const double row = 68; // list row height
 }
 
 /// Shows the current sort and the count above a list. It only displays:
@@ -62,9 +63,6 @@ class SortRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (selection.active) {
-      return selectionRow(context, actions: selectionActions(context));
-    }
     final scheme = Theme.of(context).colorScheme;
     final grey = TextStyle(
       fontSize: 13,
@@ -118,7 +116,7 @@ Widget rowAction(BuildContext context, IconData icon, String tip, VoidCallback? 
     visualDensity: VisualDensity.compact,
     constraints: const BoxConstraints(minWidth: 44, minHeight: 36),
     padding: EdgeInsets.zero,
-    iconSize: 26,
+    iconSize: 24,
     color: on ? Colors.redAccent : scheme.onSurface,
     icon: Icon(icon),
     onPressed: onTap,
@@ -260,7 +258,7 @@ class _IndexedListViewState extends State<IndexedListView> {
 
 /// Rounded square art tile (Samsung Music style).
 class ArtTile extends StatelessWidget {
-  const ArtTile({super.key, required this.child, this.size = Gap.tile, this.radius = 18});
+  const ArtTile({super.key, required this.child, this.size = Gap.tile, this.radius = 12});
 
   final Widget child;
   final double size;
@@ -477,8 +475,33 @@ class _SelectableScopeRegistrarState extends State<SelectableScopeRegistrar> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// Row artwork with the pick mark over its corner, so a list keeps its normal
-/// look while rows are being picked instead of turning into circles.
+/// Round check box that slides in at the start of a row while rows are picked.
+class PickCheck extends StatelessWidget {
+  const PickCheck({super.key, required this.picked});
+
+  final bool picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        color: picked ? scheme.primary : Colors.transparent,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: picked ? scheme.primary : scheme.onSurfaceVariant,
+          width: 2,
+        ),
+      ),
+      child: picked ? Icon(Icons.check_rounded, size: 16, color: scheme.onPrimary) : null,
+    );
+  }
+}
+
+/// Row artwork with a round check box before it while rows are picked, the
+/// way Samsung Music draws a picked list.
 class PickTile extends StatelessWidget {
   const PickTile({
     super.key,
@@ -495,36 +518,14 @@ class PickTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     if (!selecting) return child;
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(child: child),
-          PositionedDirectional(
-            end: -2,
-            bottom: -2,
-            child: Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                color: picked ? scheme.primary : scheme.surface,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: picked ? scheme.primary : scheme.outline,
-                  width: 1.5,
-                ),
-              ),
-              child: picked
-                  ? Icon(Icons.check_rounded, size: 15, color: scheme.onPrimary)
-                  : null,
-            ),
-          ),
-        ],
-      ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PickCheck(picked: picked),
+        const SizedBox(width: 14),
+        child,
+      ],
     );
   }
 }
@@ -551,23 +552,130 @@ Widget selectionSelectAll(BuildContext context) {
   );
 }
 
-/// The top bar shown while rows are picked: close, how many, then the actions
-/// that fit the screen.
-AppBar selectionAppBar(BuildContext context, {List<Widget> actions = const []}) {
+/// The round check box at the start of the top bar: picks everything on the
+/// screen, or clears it when everything is already picked.
+Widget selectionAllBox(BuildContext context) {
+  final scope = _scope;
+  final all = scope != null && scope.total > 0 && selection.count >= scope.total;
+  return IconButton(
+    tooltip: tr(all ? 'إلغاء التحديد' : 'تحديد الكل'),
+    icon: PickCheck(picked: all),
+    onPressed: () {
+      if (scope == null || scope.total == 0) return;
+      if (all) {
+        clearSelection();
+        return;
+      }
+      selection.songs.addAll(scope.songIds);
+      selection.folders.addAll(scope.folderPaths);
+      selection.slots.addAll(scope.slots);
+      selectionChanged();
+    },
+  );
+}
+
+/// The top bar while rows are picked: pick-all box, how many, close. The tabs
+/// under it stay where they are.
+AppBar selectionAppBar(BuildContext context, {PreferredSizeWidget? bottom}) {
   final scheme = Theme.of(context).colorScheme;
   return AppBar(
     backgroundColor: scheme.surface,
-    leading: IconButton(
-      tooltip: tr('إلغاء'),
-      icon: const Icon(Icons.close_rounded),
-      onPressed: clearSelection,
-    ),
+    leading: selectionAllBox(context),
     title: Text(
       tr('${selection.count} محدد'),
-      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: scheme.onSurface),
+      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: scheme.onSurface),
     ),
-    actions: [...actions, const SizedBox(width: 8)],
+    actions: [
+      IconButton(
+        tooltip: tr('إلغاء'),
+        icon: const Icon(Icons.close_rounded),
+        onPressed: clearSelection,
+      ),
+      const SizedBox(width: 4),
+    ],
+    bottom: bottom,
   );
+}
+
+/// The bar that replaces the mini player while rows are picked: play, add to a
+/// playlist, share, and a last slot that is either the rest of the actions or,
+/// on the queue, removing the picked rows from it.
+class SelectionBottomBar extends StatelessWidget {
+  const SelectionBottomBar({super.key, this.queue = false});
+
+  final bool queue;
+
+  Widget _item(BuildContext context, IconData icon, String label, VoidCallback onTap) {
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 58,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 24, color: scheme.onSurface),
+              const SizedBox(height: 3),
+              Text(label, style: TextStyle(fontSize: 11.5, color: scheme.onSurface)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            _item(context, Icons.play_arrow_rounded, tr('تشغيل'), () => playSelection(context)),
+            _item(context, Icons.add_rounded, tr('إضافة'),
+                () => runSelectionAction(context, 'playlist')),
+            _item(context, Icons.share_outlined, tr('مشاركة'), () => shareSelection(context)),
+            if (queue)
+              _item(context, Icons.remove_circle_outline_rounded, tr('إزالة'),
+                  () => removeSelectionFromQueue(context))
+            else
+              Expanded(
+                child: PopupMenuButton<String>(
+                  tooltip: tr('المزيد'),
+                  onSelected: (v) => runSelectionAction(context, v),
+                  itemBuilder: (_) => selectionMenu(),
+                  child: SizedBox(
+                    height: 58,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.more_vert_rounded, size: 24, color: scheme.onSurface),
+                        const SizedBox(height: 3),
+                        Text(tr('المزيد'),
+                            style: TextStyle(fontSize: 11.5, color: scheme.onSurface)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Hands the picked songs to the phone's share sheet, as files.
+Future<void> shareSelection(BuildContext context) async {
+  final list = await selectionSongs();
+  if (list.isEmpty) {
+    if (context.mounted) showMessage(context, tr('مفيش أغاني في التحديد'));
+    return;
+  }
+  await AudioTools.shareSongs([for (final s in list) s.id]);
 }
 
 /// The selection controls, drawn in the row under the tabs in place of the
@@ -783,9 +891,6 @@ class DrillHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (selection.active) {
-      return selectionRow(context, actions: selectionActions(context));
-    }
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(Gap.page, 12, 10, 2),
@@ -798,7 +903,7 @@ class DrillHeader extends StatelessWidget {
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                   )
                 : StartEllipsisText(
                     path!,

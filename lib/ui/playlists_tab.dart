@@ -27,11 +27,11 @@ class PlaylistsTab extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.only(bottom: 16),
           children: [
-            AppCard(
-              margin: const EdgeInsetsDirectional.fromSTEB(D.page, 12, D.page, 0),
+            Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.add_rounded),
+                  contentPadding: const EdgeInsetsDirectional.only(start: Gap.page, end: 12),
+                  leading: const ArtTile(child: Icon(Icons.add_rounded)),
                   title: Text(tr('قائمة تشغيل جديدة')),
                   onTap: () async {
                     final name = await askPlaylistName(context);
@@ -55,19 +55,21 @@ class PlaylistsTab extends StatelessWidget {
                   stream: db.watchPlaylistsWithSong(now?.id),
                   builder: (context, insideSnap) {
                     final inside = insideSnap.data ?? const <int>{};
-                    return AppCard(
-                margin: const EdgeInsetsDirectional.fromSTEB(D.page, 12, D.page, 0),
+                    return Column(
                 children: [
                   for (final p in lists)
               ListTile(
                 tileColor: inside.contains(p.id)
                     ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.10)
                     : null,
-                leading: Icon(
-                  Icons.queue_music_rounded,
-                  color: inside.contains(p.id)
-                      ? Theme.of(context).colorScheme.primary
-                      : null,
+                contentPadding: const EdgeInsetsDirectional.only(start: Gap.page, end: 12),
+                leading: ArtTile(
+                  child: Icon(
+                    Icons.queue_music_rounded,
+                    color: inside.contains(p.id)
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
                 title: Text(
                   p.name,

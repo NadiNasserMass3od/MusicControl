@@ -187,6 +187,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   AppBar _mainBar(BuildContext context, List<TabDef> tabs) {
     final scheme = Theme.of(context).colorScheme;
+    // Samsung Music: no underline, the open tab is big and white, the rest
+    // are small and grey.
+    final tabBar = TabBar(
+      isScrollable: true,
+      tabAlignment: TabAlignment.start,
+      dividerColor: Colors.transparent,
+      indicatorColor: Colors.transparent,
+      indicator: const BoxDecoration(),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+      labelColor: scheme.onSurface,
+      labelStyle: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+      unselectedLabelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+      unselectedLabelColor: scheme.onSurfaceVariant,
+      tabs: [for (final t in tabs) Tab(text: t.title, height: 46)],
+    );
+    // While rows are picked the top bar becomes the selection bar; the tabs
+    // under it stay.
+    if (selection.active) return selectionAppBar(context, bottom: tabBar);
     return AppBar(
       title: Text(tr('مشغل الموسيقى')),
       actions: [
@@ -207,42 +225,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         ),
       ],
-      bottom: TabBar(
-        isScrollable: true,
-        tabAlignment: TabAlignment.start,
-        dividerColor: Colors.transparent,
-        indicatorSize: TabBarIndicatorSize.label,
-        indicator: UnderlineTabIndicator(
-          borderSide: BorderSide(width: 3, color: scheme.primary),
-          insets: const EdgeInsets.symmetric(horizontal: 2),
-          borderRadius: const BorderRadius.all(Radius.circular(3)),
-        ),
-        labelPadding: EdgeInsets.symmetric(horizontal: 12),
-        labelStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-        unselectedLabelStyle: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        unselectedLabelColor: scheme.onSurfaceVariant,
-        tabs: [for (final t in tabs) Tab(text: t.title, height: 48)],
-      ),
+      bottom: tabBar,
     );
-  }
-
-  /// While rows are picked this takes over the whole top bar: close, how many,
-  /// pick all, play, and the rest of the actions.
-  AppBar _selectionBar(BuildContext context) {
-    return selectionAppBar(context, actions: [
-      selectionSelectAll(context),
-      IconButton(
-        tooltip: tr('تشغيل المحدد'),
-        icon: const Icon(Icons.play_arrow_rounded, size: 30),
-        onPressed: () => playSelection(context),
-      ),
-      PopupMenuButton<String>(
-        tooltip: tr('المزيد'),
-        icon: const Icon(Icons.more_vert_rounded),
-        onSelected: (v) => runSelectionAction(context, v),
-        itemBuilder: (_) => selectionMenu(),
-      ),
-    ]);
   }
 
   @override
@@ -266,16 +250,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               length: tabs.length,
               child: Scaffold(
                 appBar: _mainBar(context, tabs),
-                bottomNavigationBar: const SafeArea(top: false, child: MiniPlayer()),
+                bottomNavigationBar: selection.active
+                    ? const SelectionBottomBar()
+                    : const SafeArea(top: false, child: MiniPlayer()),
                 body: Column(
                   children: [
                     _Notices(),
                     Expanded(
                       child: Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(D.sheet),
-                          boxShadow: softShadow(scheme),
-                        ),
                         child: Material(
                         color: scheme.surfaceContainerLowest,
                         borderRadius: BorderRadius.circular(D.sheet),

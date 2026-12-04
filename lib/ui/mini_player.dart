@@ -22,37 +22,14 @@ class MiniPlayer extends StatefulWidget {
 }
 
 class _MiniPlayerState extends State<MiniPlayer> {
-  double _from = 0;
-  bool _pushed = false;
+  /// The cover, so the player can grow its big cover out of the real place.
+  final GlobalKey _artKey = GlobalKey();
 
-  void _start(DragStartDetails _) {
-    // The notifier starts at 1 (open), so only trust it while a player exists.
-    _from = playerSettle == null ? 0 : playerDrag.value;
-    _pushed = false;
-  }
-
-  /// Pulling the bar up opens the player as the finger moves.
-  void _update(DragUpdateDetails d) {
-    final h = MediaQuery.of(context).size.height;
-    _from = (_from - d.delta.dy / h).clamp(0.0, 1.0);
-    if (_from <= 0) return;
-    if (!_pushed) {
-      _pushed = true;
-      openPlayer(context, animateIn: false, from: _from);
-      return;
-    }
-    playerDrag.value = _from;
-  }
-
-  void _end(DragEndDetails d) {
-    final h = MediaQuery.of(context).size.height;
-    final v = (d.primaryVelocity ?? 0) / h * -1;
-    final open = v > 0.8 || (v.abs() <= 0.8 && playerDrag.value > 0.35);
-    if (!_pushed) {
-      if (open) openPlayer(context, animateIn: true);
-      return;
-    }
-    playerSettle?.call(open ? 1 : 0, v);
+  void _open() {
+    final box = _artKey.currentContext?.findRenderObject() as RenderBox?;
+    Rect? from;
+    if (box != null && box.hasSize) from = box.localToGlobal(Offset.zero) & box.size;
+    openPlayer(context, from: from);
   }
 
   @override
@@ -72,27 +49,29 @@ class _MiniPlayerState extends State<MiniPlayer> {
   Widget _cover(MediaItem item, ColorScheme scheme) {
     final id = item.extras?['songId'];
     final fallback = Container(
-      width: 44,
-      height: 44,
+      width: 40,
+      height: 40,
       decoration: BoxDecoration(
         color: scheme.surface.withValues(alpha: 0.6),
-        shape: BoxShape.circle,
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Icon(Icons.music_note_rounded, size: 22, color: scheme.primary),
+      child: Icon(Icons.music_note_rounded, size: 22, color: scheme.onSurface),
     );
-    if (id is! int) return fallback;
     return SizedBox(
-      width: 44,
-      height: 44,
-      child: QueryArtworkWidget(
-        id: id,
-        type: ArtworkType.AUDIO,
-        size: 120,
-        artworkWidth: 44,
-        artworkHeight: 44,
-        artworkBorder: BorderRadius.circular(22),
-        nullArtworkWidget: fallback,
-      ),
+      key: _artKey,
+      width: 40,
+      height: 40,
+      child: id is! int
+          ? fallback
+          : QueryArtworkWidget(
+              id: id,
+              type: ArtworkType.AUDIO,
+              size: 120,
+              artworkWidth: 40,
+              artworkHeight: 40,
+              artworkBorder: BorderRadius.circular(12),
+              nullArtworkWidget: fallback,
+            ),
     );
   }
 
@@ -105,25 +84,14 @@ class _MiniPlayerState extends State<MiniPlayer> {
         if (item == null) return SizedBox.shrink();
         return Padding(
           padding: EdgeInsets.fromLTRB(12, 4, 12, 8),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(32),
-              boxShadow: softShadow(scheme),
-            ),
-            child: Material(
-            color: scheme.primaryContainer,
+          child: Material(
+            color: scheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(32),
             clipBehavior: Clip.antiAlias,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => openPlayer(context),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onVerticalDragStart: _start,
-                onVerticalDragUpdate: _update,
-                onVerticalDragEnd: _end,
+            child: InkWell(
+                onTap: _open,
                 child: SizedBox(
-                height: 64,
+                height: 58,
                 child: Directionality(
                   textDirection: TextDirection.ltr,
                   child: Row(
@@ -143,7 +111,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: scheme.onPrimaryContainer,
+                              color: scheme.onSurface,
                             ),
                           ),
                           Text(
@@ -152,7 +120,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: scheme.onPrimaryContainer.withValues(alpha: 0.7),
+                              color: scheme.onSurface.withValues(alpha: 0.7),
                             ),
                           ),
                         ],
@@ -160,7 +128,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      color: scheme.onPrimaryContainer,
+                      color: scheme.onSurface,
                       icon: Icon(Icons.skip_previous_rounded),
                       onPressed: audioHandler.skipToPrevious,
                     ),
@@ -171,7 +139,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                         return IconButton(
                           visualDensity: VisualDensity.compact,
                           iconSize: 34,
-                          color: scheme.onPrimaryContainer,
+                          color: scheme.onSurface,
                           icon: Icon(
                             playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                           ),
@@ -181,13 +149,13 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      color: scheme.onPrimaryContainer,
+                      color: scheme.onSurface,
                       icon: Icon(Icons.skip_next_rounded),
                       onPressed: audioHandler.skipToNext,
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      color: scheme.onPrimaryContainer,
+                      color: scheme.onSurface,
                       icon: Icon(Icons.queue_music_rounded),
                       onPressed: () => navKey.currentState?.push(
                         MaterialPageRoute<void>(
@@ -203,8 +171,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
                 ),
               ),
             ),
-          ),
-          ),
         );
       },
     );

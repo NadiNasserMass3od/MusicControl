@@ -45,4 +45,13 @@ class AudioTools {
       // No panel on this phone: nothing to show.
     }
   }
+
+  /// Opens the share sheet with the audio files of these songs (media ids).
+  static Future<void> shareSongs(List<int> ids) async {
+    try {
+      await _ch.invokeMethod<void>('shareSongs', {'ids': ids});
+    } catch (_) {
+      // No share sheet: nothing to do.
+    }
+  }
 }

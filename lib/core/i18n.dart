@@ -2,6 +2,10 @@ import 'settings.dart';
 
 /// Arabic is the app's own text; English is looked up here.
 const Map<String, String> _en = {
+  'تشغيل': 'Play',
+  'إضافة': 'Add',
+  'مشاركة': 'Share',
+  'إزالة': 'Remove',
   'مدة مخصصة': 'Custom time',
   'مؤقت النوم بالدقايق': 'Sleep timer in minutes',
   'عدد الدقايق': 'Number of minutes',

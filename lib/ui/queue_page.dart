@@ -43,6 +43,7 @@ class QueuePage extends StatelessWidget {
   }
 
   AppBar _bar(BuildContext context) {
+    if (selection.active) return selectionAppBar(context);
     return AppBar(
       title: Text(tr('قائمة الانتظار')),
       actions: [
@@ -67,6 +68,7 @@ class QueuePage extends StatelessWidget {
       builder: (context, _, __) => SelectionBackGuard(
         child: Scaffold(
         appBar: _bar(context),
+        bottomNavigationBar: selection.active ? const SelectionBottomBar(queue: true) : null,
         body: StreamBuilder<List<MediaItem>>(
           stream: audioHandler.queue,
           builder: (context, queueSnap) {
@@ -131,7 +133,7 @@ class QueuePage extends StatelessWidget {
                                               size: 200,
                                               artworkWidth: Gap.tile,
                                               artworkHeight: Gap.tile,
-                                              artworkBorder: BorderRadius.circular(18),
+                                              artworkBorder: BorderRadius.circular(12),
                                               nullArtworkWidget: Icon(
                                                 Icons.music_note_rounded,
                                                 color: scheme.onSurface,
@@ -148,8 +150,8 @@ class QueuePage extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
                                   color: active ? scheme.primary : null,
                                 ),
                               ),

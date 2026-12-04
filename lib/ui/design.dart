@@ -8,19 +8,19 @@ class D {
   D._();
 
   /// Side margin of every list, card and sheet.
-  static const double page = 20;
+  static const double page = 16;
 
   /// Radius of the big sheet a screen's content sits on.
-  static const double sheet = 28;
+  static const double sheet = 24;
 
   /// Radius of a grouped card.
-  static const double card = 24;
+  static const double card = 20;
 
   /// Radius of artwork and the small square tiles.
-  static const double art = 18;
+  static const double art = 12;
 
   /// Height of one list row.
-  static const double row = 80;
+  static const double row = 68;
 
   /// Space between a block and the one under it.
   static const double gap = 12;

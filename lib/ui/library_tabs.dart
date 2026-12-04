@@ -351,8 +351,8 @@ class _GroupList extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                       color: playing ? scheme.primary : null,
                     ),
                   ),
@@ -453,7 +453,7 @@ class _AlbumGrid extends StatelessWidget {
         // An album holding the song playing right now keeps its name lit.
         final playing = g.songs.any((s) => s.id == playingNow.value?.id);
         return InkWell(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(16),
           onTap: () => open(
             g.name,
             SongList(songs: g.songs),
@@ -474,13 +474,13 @@ class _AlbumGrid extends StatelessWidget {
                     artworkWidth: c.maxWidth,
                     artworkHeight: c.maxHeight,
                     artworkFit: BoxFit.cover,
-                    artworkBorder: BorderRadius.circular(28),
+                    artworkBorder: BorderRadius.circular(16),
                     nullArtworkWidget: Container(
                       width: c.maxWidth,
                       height: c.maxHeight,
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(28),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: Icon(Icons.music_note_rounded, size: 56, color: scheme.onSurface),
                     ),
@@ -599,7 +599,7 @@ class _FolderLevel extends StatelessWidget {
                         name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(
                         // Both numbers are for this folder alone: the folders

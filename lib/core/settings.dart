@@ -115,7 +115,7 @@ class AppSettings {
   static final ValueNotifier<bool> showMiniPlayer = ValueNotifier<bool>(true);
 
   /// 'light' (default), 'dark' or 'system'.
-  static final ValueNotifier<String> themeMode = ValueNotifier<String>('light');
+  static final ValueNotifier<String> themeMode = ValueNotifier<String>('dark');
 
   /// Keep the lyrics with the song file (.lrc next to it, and inside the tag).
   static final ValueNotifier<bool> lyricsInFile = ValueNotifier<bool>(true);
@@ -167,7 +167,7 @@ class AppSettings {
       foldersTree.value = p.getBool('foldersTree') ?? false;
       showArtwork.value = p.getBool('showArtwork') ?? true;
       showMiniPlayer.value = p.getBool('showMiniPlayer') ?? true;
-      themeMode.value = p.getString('themeMode') ?? 'light';
+      themeMode.value = p.getString('themeMode') ?? 'dark';
       lyricsInFile.value = p.getBool('lyricsInFile') ?? true;
       final a = p.getString('accent');
       accent.value = accentColors.containsKey(a) ? a! : 'blue';

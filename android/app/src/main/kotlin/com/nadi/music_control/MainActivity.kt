@@ -48,6 +48,27 @@ class MainActivity : AudioServiceActivity() {
                             result.error("audio_tools", t.toString(), null)
                         }
                     }
+                    "shareSongs" -> {
+                        try {
+                            val ids = call.argument<List<Number>>("ids") ?: emptyList()
+                            val uris = ArrayList<Uri>()
+                            for (n in ids) {
+                                uris.add(android.content.ContentUris.withAppendedId(
+                                    android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                                    n.toLong()))
+                            }
+                            val send = Intent(Intent.ACTION_SEND_MULTIPLE)
+                            send.type = "audio/*"
+                            send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            val chooser = Intent.createChooser(send, null)
+                            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(chooser)
+                            result.success(true)
+                        } catch (t: Throwable) {
+                            result.error("audio_tools", t.toString(), null)
+                        }
+                    }
                     "setDefault" -> work(result) {
                         AudioTools.setDefault(this, call.argument<String>("uri")!!, call.argument<String>("kind")!!)
                         true

@@ -1,7 +1,6 @@
 import 'package:audio_service/audio_service.dart';
 import '../core/i18n.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 
 import 'package:just_audio/just_audio.dart' show LoopMode;
 import 'package:on_audio_query_pluse/on_audio_query.dart';
@@ -28,132 +27,57 @@ String _fmt(Duration d) {
   return '$m:$s';
 }
 
-/// 0 = only the mini player shows, 1 = the player is fully open. A drag moves
-/// it, so the sheet follows the finger instead of jumping.
-final ValueNotifier<double> playerDrag = ValueNotifier<double>(1);
-
-/// Where the mini player pill sits on screen right now, measured by the pill
-/// itself. The morph starts every element from there.
-final ValueNotifier<Rect?> miniPillRect = ValueNotifier<Rect?>(null);
-
-/// Set while the player is open, so a drag that started on the mini player can
-/// finish smoothly: 1 opens, 0 closes and pops.
-void Function(double target, [double velocity])? playerSettle;
-
 /// True while the player screen is on the navigator, so a second tap on the
 /// pill cannot stack a second one.
 bool playerOpen = false;
 
-/// Pushes the player. [animateIn] is false when the finger already opened it.
-void openPlayer(BuildContext context, {bool animateIn = true, double from = 0}) {
+/// Opens the player. [from] is where the cover sits on screen now (the mini
+/// player's cover), so the big cover can grow out of it.
+void openPlayer(BuildContext context, {Rect? from}) {
   if (playerOpen) return;
-  playerDrag.value = from;
-  navKey.currentState?.push(PlayerRoute(animateIn: animateIn));
+  navKey.currentState?.push(PlayerRoute(from: from));
 }
 
-/// Zero-length route: the sheet draws its own slide, driven by [playerDrag].
+/// The player slides in over a short fade: the cover grows out of the mini
+/// player while the rest of the page fades up behind it. Back or a swipe down
+/// plays the same thing in reverse.
 class PlayerRoute extends PageRouteBuilder<void> {
-  PlayerRoute({required bool animateIn})
+  PlayerRoute({Rect? from})
       : super(
           settings: const RouteSettings(name: '/now'),
-          transitionDuration: Duration.zero,
-          reverseTransitionDuration: Duration.zero,
-          opaque: false,
-          barrierColor: Colors.transparent,
-          pageBuilder: (_, __, ___) => NowPlayingPage(animateIn: animateIn),
+          transitionDuration: const Duration(milliseconds: 340),
+          reverseTransitionDuration: const Duration(milliseconds: 280),
+          opaque: true,
+          pageBuilder: (_, animation, __) => NowPlayingPage(animation: animation, from: from),
         );
 }
 
 class NowPlayingPage extends StatefulWidget {
-  const NowPlayingPage({super.key, this.animateIn = true});
+  const NowPlayingPage({super.key, required this.animation, this.from});
 
-  /// False when the user dragged the player open.
-  final bool animateIn;
+  final Animation<double> animation;
+  final Rect? from;
 
   @override
   State<NowPlayingPage> createState() => _NowPlayingPageState();
 }
 
-class _NowPlayingPageState extends State<NowPlayingPage>
-    with SingleTickerProviderStateMixin {
+class _NowPlayingPageState extends State<NowPlayingPage> {
   bool _lyricsView = false;
-  double _dragFrom = 1;
-
-  late final AnimationController _anim = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 260),
-  )..addListener(() => playerDrag.value = _anim.value);
 
   @override
   void initState() {
     super.initState();
     playerOpen = true;
-    playerSettle = _settle;
-    if (widget.animateIn) {
-      _anim.value = 0;
-      _anim.animateTo(1, curve: Curves.easeOut);
-    }
   }
 
   @override
   void dispose() {
     playerOpen = false;
-    if (playerSettle == _settle) playerSettle = null;
-    _anim.dispose();
     super.dispose();
   }
 
-  /// Settles the sheet at [target] with a spring that starts from where the
-  /// finger let go, with the finger's speed ([velocity] in sheets per second,
-  /// positive opens). Closing pops the page when it gets there.
-  Future<void> _settle(double target, [double velocity = 0]) async {
-    final from = playerDrag.value;
-    if ((from - target).abs() < 0.005 && velocity.abs() < 0.2) {
-      playerDrag.value = target;
-      if (target == 0) _close();
-      return;
-    }
-    _anim.stop();
-    _anim.value = from;
-    await _anim.animateWith(SpringSimulation(
-      const SpringDescription(mass: 1, stiffness: 420, damping: 38),
-      from,
-      target,
-      velocity,
-      snapToEnd: true,
-    ));
-    if (target == 0) _close();
-  }
-
-  /// Pops the page once the card is back at the pill. Back gestures are
-  /// caught earlier and animated down first.
-  void _close() {
-    if (!mounted) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final route = ModalRoute.of(context);
-      if (route == null || !route.isCurrent) return;
-      Navigator.of(context).pop();
-    });
-  }
-
-  void _dragStart(DragStartDetails _) {
-    _anim.stop();
-    _dragFrom = playerDrag.value;
-  }
-
-  void _dragUpdate(DragUpdateDetails d) {
-    final h = MediaQuery.of(context).size.height;
-    _dragFrom = (_dragFrom - d.delta.dy / h).clamp(0.0, 1.0);
-    playerDrag.value = _dragFrom;
-  }
-
-  void _dragEnd(DragEndDetails d) {
-    final h = MediaQuery.of(context).size.height;
-    final v = (d.primaryVelocity ?? 0) / h * -1;
-    final open = v > 0.8 || (v.abs() <= 0.8 && playerDrag.value > 0.75);
-    _settle(open ? 1 : 0, v);
-  }
+  void _close() => Navigator.of(context).maybePop();
 
   Future<Song?> _current() async {
     final id = audioHandler.mediaItem.value?.extras?['songId'];
@@ -339,219 +263,145 @@ class _NowPlayingPageState extends State<NowPlayingPage>
 
   @override
   Widget build(BuildContext context) {
-    // Back closes the player the same way the chevron does, with the card
-    // folding back into the pill, instead of dropping the route.
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _settle(0);
-      },
-      child: ValueListenableBuilder<double>(
-      valueListenable: playerDrag,
-      builder: (context, p, _) {
-        // Fully closed: draw nothing at all, so a route that is still on the
-        // navigator cannot leave an empty card over the mini player.
-        if (p <= 0.001) return const SizedBox.shrink();
-        return StreamBuilder<MediaItem?>(
-          stream: audioHandler.mediaItem,
-          builder: (context, snap) {
-            final item = snap.data;
-            final raw = item?.extras?['songId'];
-            final songId = raw is int ? raw : null;
-            return _morph(context, p, item, songId);
-          },
-        );
-      },
-      ),
-    );
-  }
-
-  /// How far one piece is into its own part of the morph: 0 before [from],
-  /// 1 after [to]. Every piece has its own window, so they arrive one after
-  /// another instead of all at once.
-  static double _step(double p, double from, double to) =>
-      ((p - from) / (to - from)).clamp(0.0, 1.0);
-
-  static Rect _between(Rect from, Rect to, double t) => Rect.lerp(from, to, t) ?? to;
-
-  Widget _at(Rect r, Widget child, {double opacity = 1}) {
-    final o = opacity.clamp(0.0, 1.0);
-    return Positioned(
-      left: r.left,
-      top: r.top,
-      width: r.width,
-      height: r.height,
-      child: IgnorePointer(
-        ignoring: o <= 0.02,
-        child: Opacity(opacity: o, child: child),
-      ),
-    );
-  }
-
-  /// The whole transition, driven by the drag progress [p]. Every piece starts
-  /// where the mini player pill has it and ends where the player has it, so
-  /// nothing slides in like a curtain: the cover grows out of the pill, the
-  /// text follows it, and the buttons arrive one after another.
-  Widget _morph(BuildContext context, double p, MediaItem? item, int? songId) {
-    final scheme = Theme.of(context).colorScheme;
-    final mq = MediaQuery.of(context);
-    final h = mq.size.height;
-    final w = mq.size.width;
-    final geo = _Geo(size: mq.size, pad: mq.padding);
-    final pill = miniPillRect.value ??
-        Rect.fromLTWH(12, h - mq.padding.bottom - 80, w - 24, 64);
-
-    // The pill's own slots, in screen coordinates. They follow the layout in
-    // mini_player.dart: cover 44 at 10, text at 66, four buttons on the right.
-    final pillArt = Rect.fromLTWH(pill.left + 10, pill.top + 10, 44, 44);
-    final textLeft = pill.left + 66;
-    final textWidth = (pill.width - 66 - 176).clamp(40.0, 600.0);
-    final pillTitle = Rect.fromLTWH(textLeft, pill.top + 11, textWidth, 22);
-    final pillArtist = Rect.fromLTWH(textLeft, pill.top + 34, textWidth, 18);
-    final pillPlay = Rect.fromCenter(
-        center: Offset(pill.right - 106, pill.center.dy), width: 40, height: 40);
-    final pillPrev = Rect.fromCenter(
-        center: Offset(pill.right - 66, pill.center.dy), width: 40, height: 40);
-    final pillNext = Rect.fromCenter(
-        center: Offset(pill.right - 146, pill.center.dy), width: 40, height: 40);
-    final pillQueue = Rect.fromCenter(
-        center: Offset(pill.right - 26, pill.center.dy), width: 40, height: 40);
-
-    final tArt = _step(p, 0.00, 0.62);
-    final tTitle = _step(p, 0.08, 0.70);
-    final tArtist = _step(p, 0.16, 0.78);
-    final tPlay = _step(p, 0.20, 0.80);
-    final tPrev = _step(p, 0.28, 0.86);
-    final tNext = _step(p, 0.32, 0.90);
-    final tQueue = _step(p, 0.36, 0.92);
-    final tActions = _step(p, 0.46, 0.95);
-    final tSeek = _step(p, 0.52, 1.00);
-    final tExtras = _step(p, 0.55, 0.98);
-    final tHeader = _step(p, 0.58, 1.00);
-
-    final lyricsOn = _lyricsView && songId != null;
-    // Lyrics take the room between the top bar and the queue/heart/add row,
-    // and the title and artist step aside for them.
-    final lyricsRect = Rect.fromLTRB(
-      12,
-      geo.header.bottom + 4,
-      w - 12,
-      geo.actions.top - 4,
-    );
-    final titleAlign = Alignment.lerp(Alignment.centerLeft, Alignment.center, tTitle)!;
-    final artistAlign = Alignment.lerp(Alignment.centerLeft, Alignment.center, tArtist)!;
-
     return Material(
       type: MaterialType.transparency,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        // While the lyrics are open their list scrolls, so the drag that
-        // pulls the player down is only on the top bar then.
-        onVerticalDragStart: lyricsOn ? null : _dragStart,
-        onVerticalDragUpdate: lyricsOn ? null : _dragUpdate,
-        onVerticalDragEnd: lyricsOn ? null : _dragEnd,
-        child: Stack(
-          children: [
-            // The player's own background, fading in behind everything.
-            Positioned.fill(
-              child: Opacity(
-                opacity: _step(p, 0, 0.5),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        scheme.surface,
-                        Color.alphaBlend(
-                          scheme.primary.withValues(alpha: 0.28),
-                          scheme.surface,
-                        ),
-                      ],
-                    ),
+      child: StreamBuilder<MediaItem?>(
+        stream: audioHandler.mediaItem,
+        builder: (context, snap) {
+          final item = snap.data;
+          final raw = item?.extras?['songId'];
+          final songId = raw is int ? raw : null;
+          return AnimatedBuilder(
+            animation: widget.animation,
+            builder: (context, _) => _page(context, widget.animation.value, item, songId),
+          );
+        },
+      ),
+    );
+  }
+
+  static double _span(double t, double from, double to) =>
+      Curves.easeOut.transform(((t - from) / (to - from)).clamp(0.0, 1.0));
+
+  Widget _at(Rect r, Widget child) => Positioned(
+        left: r.left,
+        top: r.top,
+        width: r.width,
+        height: r.height,
+        child: child,
+      );
+
+  Widget _page(BuildContext context, double t, MediaItem? item, int? songId) {
+    final scheme = Theme.of(context).colorScheme;
+    final mq = MediaQuery.of(context);
+    final w = mq.size.width;
+    final geo = _Geo(size: mq.size, pad: mq.padding);
+    final lyricsOn = _lyricsView && songId != null;
+    final eased = Curves.easeInOutCubic.transform(t.clamp(0.0, 1.0));
+    final rest = _span(t, 0.30, 1.0);
+    final from = widget.from ?? Rect.fromLTWH(24, mq.size.height - 100, 44, 44);
+    final lyricsRect = Rect.fromLTRB(12, geo.header.bottom + 4, w - 12, geo.actions.top - 4);
+    final artRect = Rect.lerp(from, geo.art, eased)!;
+    final radius = 12 + 12 * eased;
+
+    Widget fade(Widget child) => Opacity(
+          opacity: rest,
+          child: Transform.translate(offset: Offset(0, (1 - rest) * 28), child: child),
+        );
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      // Swipe down closes. The lyrics scroll, so there the swipe only counts
+      // on the top bar.
+      onVerticalDragEnd: lyricsOn
+          ? null
+          : (d) {
+              if ((d.primaryVelocity ?? 0) > 700) _close();
+            },
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Opacity(
+              opacity: eased,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      scheme.surface,
+                      Color.alphaBlend(scheme.primary.withValues(alpha: 0.22), scheme.surface),
+                    ],
                   ),
                 ),
               ),
             ),
-            if (item == null)
-              Center(child: Text(tr('مفيش حاجة شغالة')))
-            else ...[
+          ),
+          if (item == null)
+            Center(child: Text(tr('مفيش حاجة شغالة')))
+          else ...[
+            if (lyricsOn)
               _at(
-                _between(pillArt, lyricsOn ? lyricsRect : geo.art, tArt),
-                lyricsOn
-                    ? _LyricsFace(songId: songId!, onTap: () => _toggleLyrics(songId))
-                    : GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: songId == null ? null : () => _toggleLyrics(songId),
-                        child: _artFace(context, songId, 22 + 6 * tArt),
-                      ),
+                lyricsRect,
+                Opacity(
+                  opacity: rest,
+                  child: _LyricsFace(
+                    songId: songId!,
+                    onTap: () => _toggleLyrics(songId),
+                  ),
+                ),
+              )
+            else
+              _at(
+                artRect,
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: songId == null ? null : () => _toggleLyrics(songId),
+                  child: _artFace(context, songId, radius),
+                ),
               ),
-              if (!lyricsOn) ...[
+            if (!lyricsOn) ...[
               _at(
-                _between(pillTitle, geo.title, tTitle),
-                Align(
-                  alignment: titleAlign,
+                geo.title,
+                fade(Align(
+                  alignment: Alignment.center,
                   child: Text(
                     item.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 15 + 9 * tTitle,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
                       color: scheme.onSurface,
                     ),
                   ),
-                ),
+                )),
               ),
               _at(
-                _between(pillArtist, geo.artist, tArtist),
-                Align(
-                  alignment: artistAlign,
+                geo.artist,
+                fade(Align(
+                  alignment: Alignment.center,
                   child: Text(
                     item.artist ?? tr('فنان غير معروف'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5 + 2.5 * tArtist,
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: TextStyle(fontSize: 15, color: scheme.onSurfaceVariant),
                   ),
-                ),
+                )),
               ),
-              ],
-              _at(
-                _between(pillPrev, geo.prev, tPrev),
-                _icon(Icons.skip_previous_rounded, 26 + 14 * tPrev,
-                    audioHandler.skipToPrevious),
-              ),
-              _at(
-                _between(pillNext, geo.next, tNext),
-                _icon(Icons.skip_next_rounded, 26 + 14 * tNext, audioHandler.skipToNext),
-              ),
-              _at(_between(pillPlay, geo.play, tPlay), _play(context, tPlay)),
-              _at(
-                _between(pillQueue, geo.queueAction, tQueue),
-                _icon(Icons.queue_music_rounded, 24 + 4 * tQueue, () => _openQueue()),
-              ),
-              _at(geo.shuffle, _shuffle(context), opacity: tExtras),
-              _at(geo.repeat, _repeat(context), opacity: tExtras),
-              _at(geo.heart, _heart(songId), opacity: tActions),
-              _at(geo.add, _add(songId), opacity: tActions),
-              _at(geo.seek, _SeekBar(duration: item.duration ?? Duration.zero), opacity: tSeek),
-              _at(
-                geo.header,
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onVerticalDragStart: _dragStart,
-                  onVerticalDragUpdate: _dragUpdate,
-                  onVerticalDragEnd: _dragEnd,
-                  child: _headerRow(context),
-                ),
-                opacity: tHeader,
-              ),
+              _at(geo.heart, fade(_heart(songId))),
+              _at(geo.add, fade(_add(songId))),
+              _at(geo.queueAction, fade(_icon(Icons.queue_music_rounded, 26, _openQueue))),
             ],
+            _at(geo.seek, fade(_SeekBar(duration: item.duration ?? Duration.zero))),
+            _at(geo.shuffle, fade(_shuffle(context))),
+            _at(geo.prev, fade(_icon(Icons.skip_previous_rounded, 38, audioHandler.skipToPrevious))),
+            _at(geo.play, fade(_play(context, 1))),
+            _at(geo.next, fade(_icon(Icons.skip_next_rounded, 38, audioHandler.skipToNext))),
+            _at(geo.repeat, fade(_repeat(context))),
+            _at(geo.header, fade(_headerRow(context, item, lyricsOn))),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -565,15 +415,39 @@ class _NowPlayingPageState extends State<NowPlayingPage>
     );
   }
 
-  Widget _headerRow(BuildContext context) {
+  Widget _headerRow(BuildContext context, MediaItem item, bool lyricsOn) {
     return Row(
       children: [
         IconButton(
           tooltip: tr('تصغير'),
           icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 32),
-          onPressed: () => _settle(0),
+          onPressed: _close,
         ),
-        const Spacer(),
+        if (lyricsOn)
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  item.artist ?? tr('فنان غير معروف'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          const Spacer(),
         IconButton(
           tooltip: tr('الصوت'),
           icon: const Icon(Icons.volume_up_outlined),

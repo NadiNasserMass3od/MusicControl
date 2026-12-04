@@ -6,6 +6,7 @@ import 'core/mini_route_watch.dart';
 import 'ui/mini_player.dart';
 import 'core/settings.dart';
 import 'ui/home_page.dart';
+import 'ui/widgets.dart' show selection, selectionTick;
 
 class MusicControlApp extends StatelessWidget {
   const MusicControlApp({super.key});
@@ -35,7 +36,10 @@ class MusicControlApp extends StatelessWidget {
         final body = child ?? const SizedBox.shrink();
         return ValueListenableBuilder<bool>(
           valueListenable: MiniRouteWatch.showGlobalMini,
-          builder: (context, show, _) {
+          builder: (context, showMini, _) => ValueListenableBuilder<int>(
+          valueListenable: selectionTick,
+          builder: (context, _, __) {
+            final show = showMini && !selection.active;
             final mq = MediaQuery.of(context);
             final content = show
                 ? MediaQuery(
@@ -57,6 +61,7 @@ class MusicControlApp extends StatelessWidget {
               ],
             );
           },
+          ),
         );
       },
       locale: Locale(lang),
@@ -89,9 +94,9 @@ class MusicControlApp extends StatelessWidget {
     final scheme = dark
         ? base.copyWith(
             surface: const Color(0xFF000000),
-            surfaceContainerLowest: const Color(0xFF18181A),
+            surfaceContainerLowest: const Color(0xFF141416),
             surfaceContainer: const Color(0xFF18181A),
-            surfaceContainerHigh: const Color(0xFF3A3A3D),
+            surfaceContainerHigh: const Color(0xFF2C2C2F),
             primary: lightMain,
             primaryContainer: darkContainer,
             onPrimaryContainer: const Color(0xFFFFFFFF),
@@ -115,11 +120,11 @@ class MusicControlApp extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        toolbarHeight: 64,
-        titleSpacing: 20,
+        toolbarHeight: 56,
+        titleSpacing: 16,
         titleTextStyle: TextStyle(
-          fontSize: 28,
-          fontWeight: FontWeight.w800,
+          fontSize: 21,
+          fontWeight: FontWeight.w600,
           color: scheme.onSurface,
         ),
       ),
@@ -164,12 +169,12 @@ class MusicControlApp extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16),
         minVerticalPadding: 8,
         titleTextStyle: TextStyle(
-          fontSize: 16,
+          fontSize: 15,
           fontWeight: FontWeight.w600,
           color: scheme.onSurface,
         ),
         subtitleTextStyle: TextStyle(
-          fontSize: 13,
+          fontSize: 12.5,
           color: scheme.onSurfaceVariant,
         ),
       ),
@@ -184,7 +189,15 @@ class MusicControlApp extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       dialogTheme: DialogThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        backgroundColor: scheme.surfaceContainerHigh,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: scheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: TextStyle(fontSize: 15, color: scheme.onSurface),
       ),
     );
   }
