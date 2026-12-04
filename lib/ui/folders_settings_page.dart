@@ -7,24 +7,18 @@ import '../data/queries.dart';
 import '../main.dart';
 import 'library_tabs.dart' show treeRootOfPaths;
 
-/// Choose which folders show. It follows the folders view: in tree view it
-/// lists the folders as a tree with every subfolder under its parent, and in
-/// flat view it lists them all in one list. A hidden folder and everything
-/// under it disappear from every list and from search.
+/// Choose which folders show.
+///
+/// Tree view goes down one level at a time from the storage root: tap a folder
+/// to see what is inside it. A folder's switch hides that folder and
+/// everything under it.
+/// Flat view lists only the folders that hold songs, in one list; a folder's
+/// switch hides the songs sitting directly in it, nothing deeper.
 class FoldersSettingsPage extends StatefulWidget {
   const FoldersSettingsPage({super.key});
 
   @override
   State<FoldersSettingsPage> createState() => _FoldersSettingsPageState();
-}
-
-/// One folder in the list, with how deep it sits when the tree is showing.
-class _HideRow {
-  const _HideRow(this.path, this.name, this.count, this.depth);
-  final String path;
-  final String name;
-  final int count;
-  final int depth;
 }
 
 class _HideNode {
@@ -44,17 +38,44 @@ String _nameOf(String path) {
   return parts.isEmpty ? path : parts.last;
 }
 
+/// One row: the folder, how many songs sit under it, whether its own switch is
+/// on, whether a folder above it is hiding it, and whether it can be opened.
+class _Row {
+  const _Row(this.path, this.name, this.count, this.on, this.below, this.canOpen);
+  final String path;
+  final String name;
+  final int count;
+  final bool on;
+  final bool below;
+  final bool canOpen;
+}
+
 class _FoldersSettingsPageState extends State<FoldersSettingsPage> {
   late Future<List<FolderInfo>> _folders = db.allFolders();
 
-  Future<void> _toggle(String path, bool visible) async {
-    await AppSettings.setFolderHidden(path, !visible);
-    await db.applyHiddenFolders(AppSettings.hiddenFolders.value);
+  /// The folders opened in tree view, from the root down.
+  final List<String> _open = <String>[];
+
+  Future<void> _apply() async {
+    await db.applyHiddenFolders(
+      AppSettings.hiddenFolders.value,
+      AppSettings.hiddenFoldersFlat.value,
+    );
     if (mounted) setState(() => _folders = db.allFolders());
   }
 
+  Future<void> _toggleTree(String path, bool visible) async {
+    await AppSettings.setFolderHidden(path, !visible);
+    await _apply();
+  }
+
+  Future<void> _toggleFlat(String path, bool visible) async {
+    await AppSettings.setFolderHiddenExact(path, !visible);
+    await _apply();
+  }
+
   /// Every folder that holds songs, plus the folders above them so the tree
-  /// has a trunk, with the number of songs in each one and below it.
+  /// has a trunk, with the number of songs directly in each one.
   Map<String, _HideNode> _nodes(List<FolderInfo> all) {
     final root = treeRootOfPaths([for (final f in all) f.path]);
     final nodes = <String, _HideNode>{};
@@ -87,96 +108,144 @@ class _FoldersSettingsPageState extends State<FoldersSettingsPage> {
     return total;
   }
 
-  List<_HideRow> _treeRows(Map<String, _HideNode> nodes, String root) {
-    final rows = <_HideRow>[];
-    void walk(String path, int depth) {
-      rows.add(_HideRow(path, _nameOf(path), _total(nodes, path), depth));
-      final kids = [...nodes[path]!.kids]..sort();
-      for (final kid in kids) {
-        walk(kid, depth + 1);
+  /// One level of the tree: what sits directly in the open folder.
+  List<_Row> _treeRows(Map<String, _HideNode> nodes, String root, Set<String> hidden) {
+    final level = _open.isEmpty ? null : _open.last;
+    final paths = <String>[];
+    for (final p in nodes.keys) {
+      if (level == null) {
+        if (_parentOf(p) == root || !nodes.containsKey(_parentOf(p))) paths.add(p);
+      } else if (_parentOf(p) == level) {
+        paths.add(p);
       }
     }
-
-    final tops = [
-      for (final p in nodes.keys)
-        if (_parentOf(p) == root || !nodes.containsKey(_parentOf(p))) p,
-    ]..sort();
-    for (final p in tops) {
-      walk(p, 0);
-    }
-    return rows;
+    paths.sort((a, b) => _nameOf(a).toLowerCase().compareTo(_nameOf(b).toLowerCase()));
+    return [
+      for (final p in paths)
+        _Row(
+          p,
+          _nameOf(p),
+          _total(nodes, p),
+          !hidden.contains(p),
+          hidden.any((h) => p.startsWith('$h/')),
+          nodes[p]!.kids.isNotEmpty,
+        ),
+    ];
   }
 
-  List<_HideRow> _flatRows(Map<String, _HideNode> nodes) {
-    final paths = nodes.keys.toList()
-      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    return [
-      for (final p in paths) _HideRow(p, _nameOf(p), _total(nodes, p), 0),
+  /// Flat view: only folders that hold songs, each switch for its own songs.
+  List<_Row> _flatRows(List<FolderInfo> all, Set<String> tree, Set<String> flat) {
+    final rows = [
+      for (final f in all)
+        _Row(
+          f.path,
+          _nameOf(f.path),
+          f.count,
+          !flat.contains(f.path),
+          tree.any((h) => f.path == h || f.path.startsWith('$h/')),
+          false,
+        ),
     ];
+    rows.sort((a, b) => a.path.toLowerCase().compareTo(b.path.toLowerCase()));
+    return rows;
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('إخفاء المجلدات'))),
-      body: FutureBuilder<List<FolderInfo>>(
-        future: _folders,
-        builder: (context, snap) {
-          if (!snap.hasData) return Center(child: CircularProgressIndicator());
-          final all = snap.data!;
-          if (all.isEmpty) {
-            return const EmptyState(
-              icon: Icons.folder_off_outlined,
-              text: 'مفيش مجلدات لسه. حدّث المكتبة الأول.',
-            );
-          }
-          final root = treeRootOfPaths([for (final f in all) f.path]);
-          final nodes = _nodes(all);
-          return ValueListenableBuilder<bool>(
-            valueListenable: AppSettings.foldersTree,
-            builder: (context, tree, _) => ValueListenableBuilder<Set<String>>(
-              valueListenable: AppSettings.hiddenFolders,
-              builder: (context, hidden, _) {
-                final rows = tree ? _treeRows(nodes, root) : _flatRows(nodes);
-                return ListView.builder(
-                  padding: EdgeInsets.only(bottom: 24),
-                  itemCount: rows.length,
-                  itemBuilder: (context, i) {
-                    final row = rows[i];
-                    final on = !hidden.contains(row.path);
-                    final above = hidden.any((h) => row.path.startsWith('$h/'));
-                    return SwitchListTile(
-                      contentPadding: EdgeInsetsDirectional.only(
-                        start: 16 + row.depth * 20,
-                        end: 16,
-                      ),
-                      secondary: Icon(
-                        above || !on
-                            ? Icons.visibility_off_outlined
-                            : Icons.folder_outlined,
-                      ),
-                      title: Text(
-                        row.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: above ? TextStyle(color: Theme.of(context).disabledColor) : null,
-                      ),
-                      subtitle: Text(
-                        above
-                            ? tr('مخفي مع المجلد اللي فوقه')
-                            : tr('${row.count} أغنية'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      value: on && !above,
-                      onChanged: above ? null : (v) => _toggle(row.path, v),
+    return PopScope(
+      canPop: _open.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _open.isNotEmpty) setState(() => _open.removeLast());
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_open.isEmpty ? tr('إخفاء المجلدات') : _nameOf(_open.last)),
+        ),
+        body: FutureBuilder<List<FolderInfo>>(
+          future: _folders,
+          builder: (context, snap) {
+            if (!snap.hasData) return Center(child: CircularProgressIndicator());
+            final all = snap.data!;
+            if (all.isEmpty) {
+              return const EmptyState(
+                icon: Icons.folder_off_outlined,
+                text: 'مفيش مجلدات لسه. حدّث المكتبة الأول.',
+              );
+            }
+            final root = treeRootOfPaths([for (final f in all) f.path]);
+            final nodes = _nodes(all);
+            if (_open.isNotEmpty && !nodes.containsKey(_open.last)) _open.clear();
+            return ValueListenableBuilder<bool>(
+              valueListenable: AppSettings.foldersTree,
+              builder: (context, tree, _) => ValueListenableBuilder<Set<String>>(
+                valueListenable: AppSettings.hiddenFolders,
+                builder: (context, hiddenTree, _) =>
+                    ValueListenableBuilder<Set<String>>(
+                  valueListenable: AppSettings.hiddenFoldersFlat,
+                  builder: (context, hiddenFlat, _) {
+                    final rows = tree
+                        ? _treeRows(nodes, root, hiddenTree)
+                        : _flatRows(all, hiddenTree, hiddenFlat);
+                    if (rows.isEmpty) {
+                      return const EmptyState(
+                        icon: Icons.folder_open_rounded,
+                        text: 'مفيش مجلدات جوه المجلد ده',
+                      );
+                    }
+                    return ListView.builder(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      itemCount: rows.length,
+                      itemBuilder: (context, i) {
+                        final row = rows[i];
+                        final locked = row.below;
+                        final on = row.on && !locked;
+                        return RowDivider(
+                          start: 16,
+                          child: ListTile(
+                            contentPadding:
+                                const EdgeInsetsDirectional.only(start: 16, end: 8),
+                            leading: Icon(
+                              on ? Icons.folder_outlined : Icons.visibility_off_outlined,
+                              color: locked
+                                  ? Theme.of(context).disabledColor
+                                  : null,
+                            ),
+                            title: Text(
+                              row.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: locked
+                                  ? TextStyle(color: Theme.of(context).disabledColor)
+                                  : null,
+                            ),
+                            subtitle: Text(
+                              locked
+                                  ? tr('مخفي مع المجلد اللي فوقه')
+                                  : tr('${row.count} أغنية'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: Switch(
+                              value: on,
+                              onChanged: locked
+                                  ? null
+                                  : (v) => tree
+                                      ? _toggleTree(row.path, v)
+                                      : _toggleFlat(row.path, v),
+                            ),
+                            onTap: row.canOpen
+                                ? () => setState(() => _open.add(row.path))
+                                : null,
+                          ),
+                        );
+                      },
                     );
                   },
-                );
-              },
-            ),
-          );
-        },
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }

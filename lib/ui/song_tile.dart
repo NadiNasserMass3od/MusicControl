@@ -6,6 +6,7 @@ import 'package:on_audio_query_pluse/on_audio_query.dart';
 
 import '../core/settings.dart';
 import '../data/database.dart';
+import '../audio/audio_handler.dart' show NowPlaying, playingNow;
 import '../main.dart';
 import 'lyrics_page.dart';
 import 'playlist_sheet.dart';
@@ -91,29 +92,28 @@ class SongTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
+    return ValueListenableBuilder<NowPlaying?>(
+      valueListenable: playingNow,
+      builder: (context, now, _) {
+        // The song that is playing keeps a tint on its row in every list.
+        final playing = !selecting && !selected && now?.id != null && now!.id == song.id;
+        return Container(
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.35)),
         ),
       ),
       child: ListTile(
+      tileColor: playing ? scheme.primary.withValues(alpha: 0.10) : null,
       contentPadding: EdgeInsetsDirectional.only(start: Gap.page, end: 4),
       onTap: onTap,
       onLongPress: onLongPress,
       selected: selected,
       selectedTileColor: scheme.primary.withValues(alpha: 0.08),
-      leading: selected || selecting
-          ? SizedBox(
-              width: Gap.tile,
-              height: Gap.tile,
-              child: Icon(
-                selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
-                size: 26,
-                color: selected ? scheme.primary : scheme.outline,
-              ),
-            )
-          : ValueListenableBuilder<bool>(
+      leading: PickTile(
+        selecting: selecting,
+        picked: selected,
+        child: ValueListenableBuilder<bool>(
         valueListenable: AppSettings.showArtwork,
         builder: (context, show, _) => SizedBox(
         width: Gap.tile,
@@ -131,16 +131,22 @@ class SongTile extends StatelessWidget {
         ),
       ),
       ),
+      ),
       title: Text(
         song.title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: playing ? scheme.primary : null,
+        ),
       ),
       subtitle: Text(
         subtitleText ?? (song.artist.isEmpty ? tr('فنان غير معروف') : song.artist),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
+        style: playing ? TextStyle(color: scheme.primary) : null,
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -167,6 +173,8 @@ class SongTile extends StatelessWidget {
         ],
       ),
       ),
+    );
+      },
     );
   }
 

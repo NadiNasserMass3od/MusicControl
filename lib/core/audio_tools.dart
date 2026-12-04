@@ -35,4 +35,14 @@ class AudioTools {
 
   static Future<void> setDefault(String uri, String kind) =>
       _ch.invokeMethod<void>('setDefault', {'uri': uri, 'kind': kind});
+
+  /// Opens the phone's own media volume panel, the one that fades away by
+  /// itself. The volume itself is left where it is.
+  static Future<void> showVolumePanel() async {
+    try {
+      await _ch.invokeMethod<void>('volumePanel');
+    } catch (_) {
+      // No panel on this phone: nothing to show.
+    }
+  }
 }

@@ -134,14 +134,22 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  /// Marks songs in [hiddenFolders] as hidden and all others as visible.
-  Future<void> applyHiddenFolders(Set<String> hiddenFolders) async {
+  /// Marks songs hidden. [tree] hides a folder with everything under it,
+  /// [exact] hides only the songs sitting directly in that folder.
+  Future<void> applyHiddenFolders(Set<String> tree, Set<String> exact) async {
     await customStatement('UPDATE songs SET hidden = 0 WHERE hidden = 1');
-    for (final f in hiddenFolders) {
+    for (final f in tree) {
       // The folder and everything under it.
       await customUpdate(
         "UPDATE songs SET hidden = 1 WHERE folder = ?1 OR substr(folder, 1, length(?2)) = ?2",
         variables: [Variable<String>(f), Variable<String>('$f/')],
+        updates: {songs},
+      );
+    }
+    for (final f in exact) {
+      await customUpdate(
+        'UPDATE songs SET hidden = 1 WHERE folder = ?1',
+        variables: [Variable<String>(f)],
         updates: {songs},
       );
     }

@@ -152,6 +152,15 @@ extension AppQueries on AppDatabase {
         .go();
   }
 
+  /// The playlists that hold [songId], so a playlist row can show that the
+  /// song playing right now is inside it.
+  Stream<Set<int>> watchPlaylistsWithSong(int? songId) {
+    if (songId == null) return Stream<Set<int>>.value(const <int>{});
+    return (select(playlistSongs)..where((t) => t.songId.equals(songId)))
+        .watch()
+        .map((rows) => {for (final r in rows) r.playlistId});
+  }
+
   Stream<List<Song>> watchPlaylistSongs(int playlistId) {
     final q = select(songs).join([
       innerJoin(playlistSongs, playlistSongs.songId.equalsExp(songs.id)),

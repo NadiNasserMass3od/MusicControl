@@ -13,6 +13,27 @@ import '../core/settings.dart';
 import '../data/database.dart';
 import '../data/queries.dart';
 
+/// The song playing right now, with the folder, album and artist it belongs
+/// to, so any list can mark the row that holds it.
+class NowPlaying {
+  const NowPlaying(this.id, this.folder, this.album, this.artist);
+
+  final int? id;
+  final String folder;
+  final String album;
+  final String artist;
+
+  bool inFolder(String path) =>
+      path.isNotEmpty && (folder == path || folder.startsWith('$path/'));
+
+  bool inAlbum(String name) => name.isNotEmpty && album == name;
+
+  bool inArtist(String name) => name.isNotEmpty && artist == name;
+}
+
+/// Updated by the handler whenever the playing item changes.
+final ValueNotifier<NowPlaying?> playingNow = ValueNotifier<NowPlaying?>(null);
+
 /// Plays local files and exposes them to the notification, the lock screen
 /// and headset buttons through audio_service. Also counts plays.
 class MusicHandler extends BaseAudioHandler with SeekHandler {
@@ -76,6 +97,8 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       }
     });
     _player.positionStream.listen(_countPlay);
+    // Every list reads this to shade the row that holds the current song.
+    mediaItem.listen((m) => playingNow.value = _nowPlaying(m));
     // Queue ended: pause and go back to the start.
     _player.processingStateStream.listen((state) {
       if (state == ProcessingState.completed) {
@@ -174,6 +197,9 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
 
   /// Reorders the queue by [by] (title, artist, album, added, duration),
   /// keeping the song that is playing right where it belongs in the new order.
+  /// The swap is one step: the list changes once and the player is reloaded at
+  /// the same place, so nothing reshuffles on screen and the audio does not
+  /// stutter through a move per row.
   Future<void> sortQueue(String by) async {
     final items = [...queue.value];
     if (items.length < 2) return;
@@ -199,17 +225,42 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
 
     final order = List<int>.generate(items.length, (i) => i)
       ..sort((x, y) => cmp(items[x], items[y]));
-    final work = List<int>.generate(items.length, (i) => i);
+    var moved = false;
     for (var i = 0; i < order.length; i++) {
-      final want = order[i];
-      final j = work.indexOf(want);
-      if (j == i) continue;
-      work.removeAt(j);
-      work.insert(i, want);
-      await _player.moveAudioSource(j, i);
+      if (order[i] != i) {
+        moved = true;
+        break;
+      }
     }
-    queue.add([for (final i in work) items[i]]);
+    if (!moved) return;
+    final current = _player.currentIndex;
+    final newIndex = current == null ? -1 : order.indexOf(current);
+    final position = _player.position;
+    queue.add([for (final i in order) items[i]]);
+    if (newIndex >= 0) {
+      try {
+        await _player.setAudioSources(
+          [for (final i in order) _sourceOf(items[i])],
+          initialIndex: newIndex,
+          initialPosition: position,
+          preload: true,
+        );
+      } catch (_) {
+        // The player was reloading anyway: the new order is already in queue.
+      }
+    }
     _saveResume();
+  }
+
+  /// The audio source for an item already in the queue, so the queue can be
+  /// rebuilt in a new order without going back to the database.
+  AudioSource _sourceOf(MediaItem m) {
+    final path = m.extras?['path'];
+    final tag = int.tryParse(m.id);
+    if (path is String && path.isNotEmpty) {
+      return AudioSource.uri(Uri.file(path), tag: tag);
+    }
+    return AudioSource.uri(Uri.parse(m.id), tag: tag);
   }
 
   Future<void> clearQueue() async {
@@ -278,6 +329,17 @@ class MusicHandler extends BaseAudioHandler with SeekHandler {
       speed: _player.speed,
       queueIndex: event.currentIndex,
     );
+  }
+
+  NowPlaying _nowPlaying(MediaItem? m) {
+    final id = m?.extras?['songId'];
+    final path = m?.extras?['path'];
+    var folder = '';
+    if (path is String) {
+      final i = path.lastIndexOf('/');
+      if (i > 0) folder = path.substring(0, i);
+    }
+    return NowPlaying(id is int ? id : null, folder, m?.album ?? '', m?.artist ?? '');
   }
 
   MediaItem _itemFor(Song s) => MediaItem(

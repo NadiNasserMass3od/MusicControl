@@ -165,6 +165,41 @@ class EmptyState extends StatelessWidget {
   }
 }
 
+/// A list row with its divider stopped short of the start, the way the
+/// reference player draws it, so the line begins after the artwork.
+class RowDivider extends StatelessWidget {
+  const RowDivider({
+    super.key,
+    required this.child,
+    this.start = 0,
+    this.end = 0,
+  });
+
+  final Widget child;
+  final double start;
+  final double end;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        child,
+        PositionedDirectional(
+          start: start,
+          end: end,
+          bottom: 0,
+          child: Container(
+            height: 1,
+            color: scheme.outlineVariant.withValues(alpha: 0.35),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Round icon button with a filled surface, for a screen's main actions.
 class RoundAction extends StatelessWidget {
   const RoundAction({

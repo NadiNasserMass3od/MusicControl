@@ -35,6 +35,19 @@ class MainActivity : AudioServiceActivity() {
                             call.argument<String>("kind")!!,
                         )
                     }
+                    "volumePanel" -> {
+                        try {
+                            val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager
+                            am.adjustStreamVolume(
+                                android.media.AudioManager.STREAM_MUSIC,
+                                android.media.AudioManager.ADJUST_SAME,
+                                android.media.AudioManager.FLAG_SHOW_UI,
+                            )
+                            result.success(true)
+                        } catch (t: Throwable) {
+                            result.error("audio_tools", t.toString(), null)
+                        }
+                    }
                     "setDefault" -> work(result) {
                         AudioTools.setDefault(this, call.argument<String>("uri")!!, call.argument<String>("kind")!!)
                         true

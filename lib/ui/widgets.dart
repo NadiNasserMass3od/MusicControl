@@ -43,11 +43,28 @@ class SortRow extends StatelessWidget {
           Icon(Icons.sort_rounded, size: 18, color: scheme.onSurfaceVariant),
           const SizedBox(width: 8),
           Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: grey)),
+          if (countText.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            Text('\u00b7', style: grey.copyWith(color: scheme.outline)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                countText,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: grey.copyWith(color: scheme.outline),
+              ),
+            ),
+          ],
         ],
       );
 
   @override
   Widget build(BuildContext context) {
+    if (selection.active) {
+      return selectionRow(context, actions: selectionActions(context));
+    }
     final scheme = Theme.of(context).colorScheme;
     final grey = TextStyle(
       fontSize: 13,
@@ -85,8 +102,7 @@ class SortRow extends StatelessWidget {
                     ),
             ),
           ),
-          const SizedBox(width: 12),
-          if (countText.isNotEmpty) Text(countText, maxLines: 1, softWrap: false, style: grey),
+          if (actions.isNotEmpty) const SizedBox(width: 8),
           ...actions,
         ],
       ),
@@ -177,7 +193,7 @@ class _IndexedListViewState extends State<IndexedListView> {
     final rail = widget.showRail && letters.length > 1;
     final list = ListView.builder(
       controller: _c,
-      padding: EdgeInsetsDirectional.only(end: rail ? 30 : 0, bottom: 12),
+      padding: EdgeInsetsDirectional.only(end: rail ? 40 : 0, bottom: 12),
       itemCount: widget.count,
       itemExtent: widget.itemExtent,
       itemBuilder: widget.itemBuilder,
@@ -188,7 +204,7 @@ class _IndexedListViewState extends State<IndexedListView> {
       children: [
         list,
         PositionedDirectional(
-          end: 6,
+          end: 4,
           top: 8,
           bottom: 8,
           child: LayoutBuilder(
@@ -208,11 +224,11 @@ class _IndexedListViewState extends State<IndexedListView> {
                   onVerticalDragUpdate: (d) => pick(d.localPosition.dy),
                   onTapDown: (d) => pick(d.localPosition.dy),
                   child: Container(
-                    width: 22,
+                    width: 20,
                     height: height,
                     decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
-                      borderRadius: BorderRadius.circular(11),
+                      color: scheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Column(
                       children: [
@@ -354,6 +370,41 @@ void clearSelection() {
   selectionChanged();
 }
 
+/// Back while rows are picked leaves selection mode; it never leaves the
+/// screen or the app. Once nothing is picked, Back does what the screen
+/// normally does: [onPop] when the screen handles it itself (a folder level),
+/// otherwise the route pops.
+class SelectionBackGuard extends StatelessWidget {
+  const SelectionBackGuard({super.key, required this.child, this.canPop = true, this.onPop});
+
+  final Widget child;
+
+  /// Whether Back may leave this screen when no rows are picked.
+  final bool canPop;
+
+  /// Runs when Back is pressed inside the screen and nothing is picked.
+  final VoidCallback? onPop;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: selectionTick,
+      builder: (context, _, __) => PopScope(
+        canPop: canPop && !selection.active,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          if (selection.active) {
+            clearSelection();
+            return;
+          }
+          onPop?.call();
+        },
+        child: child,
+      ),
+    );
+  }
+}
+
 /// Every song picked right now: the chosen songs plus every song inside the
 /// chosen folders and their subfolders, in library order.
 Future<List<Song>> selectionSongs() async {
@@ -426,6 +477,58 @@ class _SelectableScopeRegistrarState extends State<SelectableScopeRegistrar> {
   Widget build(BuildContext context) => widget.child;
 }
 
+/// Row artwork with the pick mark over its corner, so a list keeps its normal
+/// look while rows are being picked instead of turning into circles.
+class PickTile extends StatelessWidget {
+  const PickTile({
+    super.key,
+    required this.child,
+    required this.selecting,
+    required this.picked,
+    this.size = Gap.tile,
+  });
+
+  final Widget child;
+  final bool selecting;
+  final bool picked;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    if (!selecting) return child;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(child: child),
+          PositionedDirectional(
+            end: -2,
+            bottom: -2,
+            child: Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: picked ? scheme.primary : scheme.surface,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: picked ? scheme.primary : scheme.outline,
+                  width: 1.5,
+                ),
+              ),
+              child: picked
+                  ? Icon(Icons.check_rounded, size: 15, color: scheme.onPrimary)
+                  : null,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Picks everything the list on screen can pick, or clears it when it all is
 /// already picked.
 Widget selectionSelectAll(BuildContext context) {
@@ -466,6 +569,58 @@ AppBar selectionAppBar(BuildContext context, {List<Widget> actions = const []}) 
     actions: [...actions, const SizedBox(width: 8)],
   );
 }
+
+/// The selection controls, drawn in the row under the tabs in place of the
+/// path and sort row, so picking rows never moves the app bar or the tabs.
+Widget selectionRow(BuildContext context, {List<Widget> actions = const []}) {
+  final scheme = Theme.of(context).colorScheme;
+  return Padding(
+    padding: const EdgeInsetsDirectional.fromSTEB(6, 6, 6, 6),
+    child: SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: tr('إلغاء'),
+            icon: const Icon(Icons.close_rounded),
+            onPressed: clearSelection,
+          ),
+          const SizedBox(width: 2),
+          Expanded(
+            child: Text(
+              tr('${selection.count} محدد'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: scheme.onSurface,
+              ),
+            ),
+          ),
+          ...actions,
+          const SizedBox(width: 2),
+        ],
+      ),
+    ),
+  );
+}
+
+/// The controls every list shows while rows are picked: all, play, more.
+List<Widget> selectionActions(BuildContext context) => [
+      selectionSelectAll(context),
+      IconButton(
+        tooltip: tr('تشغيل المحدد'),
+        icon: const Icon(Icons.play_arrow_rounded, size: 30),
+        onPressed: () => playSelection(context),
+      ),
+      PopupMenuButton<String>(
+        tooltip: tr('المزيد'),
+        icon: const Icon(Icons.more_vert_rounded),
+        onSelected: (v) => runSelectionAction(context, v),
+        itemBuilder: (_) => selectionMenu(),
+      ),
+    ];
 
 /// The extra things a picked set of songs can be sent to.
 List<PopupMenuEntry<String>> selectionMenu() => [
@@ -628,6 +783,9 @@ class DrillHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (selection.active) {
+      return selectionRow(context, actions: selectionActions(context));
+    }
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(Gap.page, 12, 10, 2),
@@ -864,11 +1022,9 @@ class _DrillHostState extends State<DrillHost> {
   @override
   Widget build(BuildContext context) {
     final top = _stack.isEmpty ? null : _stack.last;
-    return PopScope(
+    return SelectionBackGuard(
       canPop: top == null,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _pop();
-      },
+      onPop: _pop,
       child: top == null
           ? widget.builder(context, _open)
           : Column(

@@ -260,12 +260,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           final scheme = Theme.of(context).colorScheme;
           return ValueListenableBuilder<int>(
             valueListenable: selectionTick,
-            builder: (context, _, __) => DefaultTabController(
+            builder: (context, _, __) => SelectionBackGuard(
+              child: DefaultTabController(
               key: ValueKey(tabs.map((t) => t.key).join(',')),
               length: tabs.length,
               child: Scaffold(
-                appBar: selection.active ? _selectionBar(context) : _mainBar(context, tabs),
-                bottomNavigationBar: MiniPlayer(),
+                appBar: _mainBar(context, tabs),
+                bottomNavigationBar: const SafeArea(top: false, child: MiniPlayer()),
                 body: Column(
                   children: [
                     _Notices(),
@@ -291,6 +292,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     SizedBox(height: 8),
                   ],
                 ),
+              ),
               ),
             ),
           );

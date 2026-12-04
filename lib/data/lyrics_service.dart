@@ -221,16 +221,27 @@ class LyricsService {
     }
     // LRCLIB stores many Arabic songs under Latin names, so an Arabic query
     // finds nothing. Deezer gives the Latin title and artist for it.
+    var names = <(String, String)>[];
     try {
-      for (final n in await _deezerNames(title, artist)) {
+      names = await _deezerNames(title, artist, album);
+      for (final n in names) {
         try {
           all.addAll(await _searchLrclib(title: n.$1, artist: n.$2, freeText: '${n.$1} ${n.$2}'));
+          // Typed fields as filters: the real artist spelling plus the album.
+          all.addAll(await _searchLrclib(title: n.$1, artist: n.$2, album: album));
         } on LyricsException catch (e) {
           lrcError ??= e;
         }
       }
     } catch (_) {
       // Deezer unreachable: the other sources still count.
+    }
+    if (all.isEmpty) {
+      try {
+        all.addAll(await _transliterated(title, names, artist));
+      } on LyricsException catch (e) {
+        lrcError ??= e;
+      }
     }
     final w = await web;
     all.addAll(w.candidates);
@@ -260,30 +271,165 @@ class LyricsService {
     return out;
   }
 
-  /// Latin title and artist for a song, from Deezer's public search.
-  Future<List<(String, String)>> _deezerNames(String title, String artist) async {
-    final r = await http
-        .get(
-          Uri.https('api.deezer.com', '/search', {
-            'q': '$artist $title'.trim(),
-            'limit': '5',
-          }),
-          headers: {'User-Agent': _userAgent},
-        )
-        .timeout(const Duration(seconds: 12));
-    if (r.statusCode != 200) return const [];
-    final data = (jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>)['data'];
-    if (data is! List) return const [];
-    final out = <(String, String)>[];
-    final seen = <String>{};
-    for (final e in data) {
-      final m = e as Map<String, dynamic>;
-      final t = ((m['title_short'] ?? m['title']) as String?)?.trim() ?? '';
-      final a = ((m['artist'] as Map<String, dynamic>?)?['name'] as String?)?.trim() ?? '';
-      if (t.isEmpty || !seen.add('${t.toLowerCase()}|${a.toLowerCase()}')) continue;
-      out.add((t, a));
-      if (out.length >= 3) break;
+  /// Latin title and artist for a song, from Deezer's public search. The
+  /// typed artist and album are used first, then relaxed one by one.
+  Future<List<(String, String)>> _deezerNames(String title, String artist,
+      [String album = '']) async {
+    final queries = <String>[
+      '$artist $title'.trim(),
+      if (artist.isNotEmpty) title,
+      if (album.isNotEmpty) '$album $artist'.trim(),
+    ];
+    for (final q in queries) {
+      final r = await http
+          .get(
+            Uri.https('api.deezer.com', '/search', {'q': q, 'limit': '5'}),
+            headers: {'User-Agent': _userAgent},
+          )
+          .timeout(const Duration(seconds: 12));
+      if (r.statusCode != 200) continue;
+      final data = (jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>)['data'];
+      if (data is! List || data.isEmpty) continue;
+      final out = <(String, String)>[];
+      final seen = <String>{};
+      for (final e in data) {
+        final m = e as Map<String, dynamic>;
+        final t = ((m['title_short'] ?? m['title']) as String?)?.trim() ?? '';
+        final a = ((m['artist'] as Map<String, dynamic>?)?['name'] as String?)?.trim() ?? '';
+        if (t.isEmpty || !seen.add('${t.toLowerCase()}|${a.toLowerCase()}')) continue;
+        out.add((t, a));
+        if (out.length >= 3) break;
+      }
+      if (out.isNotEmpty) return out;
     }
+    return const [];
+  }
+
+  // ---- Latin letters to Arabic, for songs stored under Arabic titles ------
+
+  static const Map<String, List<String>> _digitLetters = {
+    '2': ['ء'], '3': ['ع'], '5': ['خ'], '6': ['ط'], '7': ['ح'], '8': ['غ'], '9': ['ق'],
+  };
+  static const List<List<String>> _pairs = [
+    ['sh', 'ش'], ['kh', 'خ'], ['gh', 'غ'], ['th', 'ث'], ['ch', 'تش'],
+    ['ee', 'ي'], ['oo', 'و'], ['ou', 'و'],
+  ];
+  static const Map<String, String> _letters = {
+    'b': 'ب', 't': 'ت', 'g': 'ج', 'j': 'ج', 'd': 'د', 'r': 'ر', 'z': 'ز', 's': 'س',
+    'f': 'ف', 'q': 'ق', 'k': 'ك', 'l': 'ل', 'm': 'م', 'n': 'ن', 'h': 'ه', 'w': 'و',
+    'y': 'ي', 'v': 'ف', 'p': 'ب', 'c': 'ك', 'x': 'كس',
+  };
+
+  /// Several likely Arabic spellings of one Latin word ("Aaloly" gives
+  /// "قالولي" among them). Vowels are guessed, so more than one is returned.
+  static List<String> arabicVariants(String word, {int cap = 6}) {
+    final w = word.toLowerCase();
+    final parts = <List<String>>[];
+    var i = 0;
+    const vowels = 'aeiou';
+    while (i < w.length) {
+      final c = w[i];
+      if (_digitLetters.containsKey(c)) {
+        parts.add(_digitLetters[c]!);
+        i++;
+        continue;
+      }
+      var hit = false;
+      for (final p in _pairs) {
+        if (w.startsWith(p[0], i)) {
+          parts.add([p[1]]);
+          i += p[0].length;
+          hit = true;
+          break;
+        }
+      }
+      if (hit) continue;
+      if (vowels.contains(c)) {
+        var j = i;
+        while (j < w.length && vowels.contains(w[j])) {
+          j++;
+        }
+        final run = w.substring(i, j);
+        final first = i == 0;
+        List<String> opts;
+        if (first && run.contains('a')) {
+          opts = run.length > 1 ? ['ا', 'قا', 'عا', 'أ'] : ['ا', 'ق', 'ع', 'أ'];
+        } else if (first) {
+          opts = ['ا', 'أ', 'إ'];
+        } else if (run.contains('o') || run.contains('u')) {
+          opts = ['و'];
+        } else if (run.contains('e') || run.contains('i')) {
+          opts = ['ي', ''];
+        } else {
+          opts = ['', 'ا'];
+        }
+        parts.add(opts);
+        i = j;
+        continue;
+      }
+      parts.add([_letters[c] ?? c]);
+      i++;
+    }
+    var acc = <String>[''];
+    for (final p in parts) {
+      final next = <String>[];
+      for (final a in acc) {
+        for (final o in p) {
+          next.add('$a$o');
+        }
+      }
+      acc = next.length > 200 ? next.sublist(0, 200) : next;
+    }
+    return acc.toSet().take(cap).toList();
+  }
+
+  /// Latin name without vowels, so "Amer Mounib", "Ameer Mounib" and
+  /// "3amr Mounib" all compare equal.
+  static String _skeleton(String s) => s
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z\u0600-\u06ff]'), '')
+      .replaceAll(RegExp(r'[aeiouy]'), '');
+
+  static bool _sameArtist(String a, String b) {
+    final x = _skeleton(a);
+    final y = _skeleton(b);
+    if (x.isEmpty || y.isEmpty) return false;
+    return x == y || x.contains(y) || y.contains(x);
+  }
+
+  /// A Latin title finds nothing when LRCLIB has the song under an Arabic
+  /// title. Try Arabic spellings of the title's words and keep only answers
+  /// by the same artist (the one the user typed or the one Deezer knows).
+  Future<List<LyricsCandidate>> _transliterated(
+    String title,
+    List<(String, String)> names,
+    String userArtist,
+  ) async {
+    final latin = RegExp(r'[A-Za-z0-9]');
+    final words = <String>{
+      for (final t in [title, ...names.map((n) => n.$1)])
+        ...t.split(RegExp(r'\s+')).where((w) => w.length >= 3 && latin.hasMatch(w)),
+    }.toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    if (words.isEmpty) return const [];
+    final artists = <String>{
+      ...names.map((n) => n.$2),
+      userArtist,
+    }.where((a) => a.trim().isNotEmpty).toList();
+    final queries = <String>{};
+    for (final w in words.take(2)) {
+      queries.addAll(arabicVariants(w));
+    }
+    final out = <LyricsCandidate>[];
+    final seen = <String>{};
+    await Future.wait(queries.take(14).map((q) async {
+      try {
+        for (final c in await _searchLrclib(title: q, freeText: q)) {
+          if (artists.isNotEmpty && !artists.any((a) => _sameArtist(a, c.artist))) continue;
+          if (seen.add('${c.track}|${c.artist}|${c.seconds}')) out.add(c);
+        }
+      } catch (_) {}
+    }));
     return out;
   }
 

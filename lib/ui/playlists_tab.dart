@@ -4,6 +4,7 @@ import 'design.dart';
 
 import '../data/database.dart';
 import '../data/queries.dart';
+import '../audio/audio_handler.dart' show playingNow;
 import '../main.dart';
 import 'playlist_sheet.dart';
 import 'song_tile.dart';
@@ -48,13 +49,32 @@ class PlaylistsTab extends StatelessWidget {
                 ),
               )
             else
-              AppCard(
+              ValueListenableBuilder(
+                valueListenable: playingNow,
+                builder: (context, now, _) => StreamBuilder<Set<int>>(
+                  stream: db.watchPlaylistsWithSong(now?.id),
+                  builder: (context, insideSnap) {
+                    final inside = insideSnap.data ?? const <int>{};
+                    return AppCard(
                 margin: const EdgeInsetsDirectional.fromSTEB(D.page, 12, D.page, 0),
                 children: [
                   for (final p in lists)
               ListTile(
-                leading: Icon(Icons.queue_music_rounded),
-                title: Text(p.name),
+                tileColor: inside.contains(p.id)
+                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.10)
+                    : null,
+                leading: Icon(
+                  Icons.queue_music_rounded,
+                  color: inside.contains(p.id)
+                      ? Theme.of(context).colorScheme.primary
+                      : null,
+                ),
+                title: Text(
+                  p.name,
+                  style: inside.contains(p.id)
+                      ? TextStyle(color: Theme.of(context).colorScheme.primary)
+                      : null,
+                ),
                 subtitle: Text(tr('${p.count} أغنية')),
                 onTap: () => open(
                   p.name,
@@ -81,6 +101,9 @@ class PlaylistsTab extends StatelessWidget {
                 ),
               ),
                 ],
+              );
+                  },
+                ),
               ),
           ],
         );

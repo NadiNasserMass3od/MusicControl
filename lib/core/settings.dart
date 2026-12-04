@@ -81,8 +81,14 @@ class AppSettings {
   static final ValueNotifier<String> songSort = ValueNotifier<String>('title');
   static final ValueNotifier<String> groupSort = ValueNotifier<String>('name');
 
-  /// Folder paths the user hid.
+  /// Folder paths the user hid from tree view: the folder and everything
+  /// under it disappears.
   static final ValueNotifier<Set<String>> hiddenFolders =
+      ValueNotifier<Set<String>>(<String>{});
+
+  /// Folder paths the user hid from flat view: only the songs sitting directly
+  /// in that folder disappear.
+  static final ValueNotifier<Set<String>> hiddenFoldersFlat =
       ValueNotifier<Set<String>>(<String>{});
 
   /// Sort chosen inside one folder, keyed by the folder path, so each folder
@@ -140,6 +146,8 @@ class AppSettings {
       final saved = p.getStringList('tabOrder') ?? const <String>[];
       tabOrder.value = _fullOrder(saved);
       hiddenFolders.value = (p.getStringList('hiddenFolders') ?? const <String>[]).toSet();
+      hiddenFoldersFlat.value =
+          (p.getStringList('hiddenFoldersFlat') ?? const <String>[]).toSet();
       lyricsChecked = (p.getStringList('lyricsChecked') ?? const <String>[])
           .map(int.tryParse)
           .whereType<int>()
@@ -254,6 +262,17 @@ class AppSettings {
     }
     hiddenFolders.value = next;
     await _prefs?.setStringList('hiddenFolders', next.toList());
+  }
+
+  static Future<void> setFolderHiddenExact(String path, bool hidden) async {
+    final next = {...hiddenFoldersFlat.value};
+    if (hidden) {
+      next.add(path);
+    } else {
+      next.remove(path);
+    }
+    hiddenFoldersFlat.value = next;
+    await _prefs?.setStringList('hiddenFoldersFlat', next.toList());
   }
 
   static Future<void> saveLyricsChecked() async {

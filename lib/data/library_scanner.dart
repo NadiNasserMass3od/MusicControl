@@ -104,7 +104,10 @@ class LibraryScanner {
       }
       await db.deleteSongsNotIn(keep);
     });
-    await db.applyHiddenFolders(AppSettings.hiddenFolders.value);
+    await db.applyHiddenFolders(
+      AppSettings.hiddenFolders.value,
+      AppSettings.hiddenFoldersFlat.value,
+    );
     return keep.length;
   }
 

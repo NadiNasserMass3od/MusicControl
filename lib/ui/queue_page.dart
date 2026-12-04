@@ -43,16 +43,6 @@ class QueuePage extends StatelessWidget {
   }
 
   AppBar _bar(BuildContext context) {
-    if (selection.active) {
-      return selectionAppBar(context, actions: [
-        selectionSelectAll(context),
-        IconButton(
-          tooltip: tr('إزالة من قائمة الانتظار'),
-          icon: const Icon(Icons.delete_outline_rounded),
-          onPressed: () => removeSelectionFromQueue(context),
-        ),
-      ]);
-    }
     return AppBar(
       title: Text(tr('قائمة الانتظار')),
       actions: [
@@ -74,7 +64,8 @@ class QueuePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
       valueListenable: selectionTick,
-      builder: (context, _, __) => Scaffold(
+      builder: (context, _, __) => SelectionBackGuard(
+        child: Scaffold(
         appBar: _bar(context),
         body: StreamBuilder<List<MediaItem>>(
           stream: audioHandler.queue,
@@ -129,19 +120,10 @@ class QueuePage extends StatelessWidget {
                               key: ValueKey('q$i-${it.id}'),
                               contentPadding:
                                   EdgeInsetsDirectional.only(start: Gap.page, end: 0),
-                              leading: picking
-                                  ? SizedBox(
-                                      width: Gap.tile,
-                                      height: Gap.tile,
-                                      child: Icon(
-                                        picked
-                                            ? Icons.check_circle_rounded
-                                            : Icons.radio_button_unchecked,
-                                        size: 26,
-                                        color: picked ? scheme.primary : scheme.outline,
-                                      ),
-                                    )
-                                  : ArtTile(
+                              leading: PickTile(
+                                selecting: picking,
+                                picked: picked,
+                                child: ArtTile(
                                       child: sid is int
                                           ? QueryArtworkWidget(
                                               id: sid,
@@ -160,6 +142,7 @@ class QueuePage extends StatelessWidget {
                                               color: scheme.onSurface,
                                             ),
                                     ),
+                              ),
                               title: Text(
                                 it.title,
                                 maxLines: 1,
@@ -223,6 +206,7 @@ class QueuePage extends StatelessWidget {
               },
             );
           },
+        ),
         ),
       ),
     );

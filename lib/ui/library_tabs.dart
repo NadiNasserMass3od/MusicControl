@@ -6,6 +6,7 @@ import 'package:on_audio_query_pluse/on_audio_query.dart';
 import '../core/settings.dart';
 import '../data/database.dart';
 import '../data/queries.dart';
+import '../audio/audio_handler.dart' show playingNow;
 import '../main.dart';
 import 'song_tile.dart';
 import 'widgets.dart';
@@ -206,7 +207,17 @@ class FoldersTab extends StatelessWidget {
           final groups = map.values.toList()..sort((a, b) => a.name.compareTo(b.name));
           for (final g in groups) {
             if (g.path.isEmpty) continue;
-            g.subFolders = groups.where((o) => o != g && o.path.startsWith('${g.path}/')).length;
+            // Only the folders one level down, not every folder below them:
+            // a folder with four subfolders says four, even when those hold
+            // forty between them.
+            final direct = <String>{};
+            for (final o in groups) {
+              if (o.path.length <= g.path.length + 1) continue;
+              if (!o.path.startsWith('${g.path}/')) continue;
+              if (o.path.substring(g.path.length + 1).contains('/')) continue;
+              direct.add(o.path);
+            }
+            g.subFolders = direct.length;
           }
           _sortGroups(groups, by);
           return Column(
@@ -300,7 +311,9 @@ class _GroupList extends StatelessWidget {
         ? EmptyState(icon: icon, text: emptyText)
         : ValueListenableBuilder<int>(
             valueListenable: selectionTick,
-            builder: (context, _, __) => SelectableScopeRegistrar(
+            builder: (context, _, __) => ValueListenableBuilder(
+            valueListenable: playingNow,
+            builder: (context, now, _) => SelectableScopeRegistrar(
             scope: SelectableScope(
               folderPaths: selectable ? [for (final g in groups) g.path] : const [],
             ),
@@ -312,6 +325,11 @@ class _GroupList extends StatelessWidget {
               final g = groups[i];
               final picked = selectable && selection.hasFolder(g.path);
               final picking = selectable && selection.active;
+              // The row that holds the song playing right now.
+              final playing = !picking &&
+                  !picked &&
+                  (g.songs.any((s) => s.id == playingNow.value?.id) ||
+                      playingNow.value?.inFolder(g.path) == true);
               return Container(
                 decoration: BoxDecoration(
                   border: Border(
@@ -322,24 +340,28 @@ class _GroupList extends StatelessWidget {
                   contentPadding: EdgeInsetsDirectional.only(start: Gap.page, end: 12),
                   selected: picked,
                   selectedTileColor: scheme.primary.withValues(alpha: 0.08),
-                  leading: picking
-                      ? SizedBox(
-                          width: Gap.tile,
-                          height: Gap.tile,
-                          child: Icon(
-                            picked ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
-                            size: 26,
-                            color: picked ? scheme.primary : scheme.outline,
-                          ),
-                        )
-                      : ArtTile(child: Icon(icon, color: scheme.onSurface)),
+                  tileColor: playing ? scheme.primary.withValues(alpha: 0.10) : null,
+                  leading: PickTile(
+                    selecting: picking,
+                    picked: picked,
+                    child: ArtTile(child: Icon(icon, color: scheme.onSurface)),
+                  ),
                   title: Text(
                     g.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: playing ? scheme.primary : null,
+                    ),
                   ),
-                  subtitle: Text(metaOf(g), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(
+                    metaOf(g),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: playing ? TextStyle(color: scheme.primary) : null,
+                  ),
                   onLongPress: selectable
                       ? () {
                           selection.toggleFolder(g.path);
@@ -368,6 +390,7 @@ class _GroupList extends StatelessWidget {
                 ),
               );
             },
+          ),
           ),
           ),
           );
@@ -414,7 +437,9 @@ class _AlbumGrid extends StatelessWidget {
       return const EmptyState(icon: Icons.album_outlined, text: 'مفيش حاجة لسه');
     }
     final scheme = Theme.of(context).colorScheme;
-    return GridView.builder(
+    return ValueListenableBuilder(
+      valueListenable: playingNow,
+      builder: (context, now, _) => GridView.builder(
       padding: EdgeInsets.fromLTRB(Gap.page, 8, Gap.page, 16),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
@@ -425,6 +450,8 @@ class _AlbumGrid extends StatelessWidget {
       itemCount: groups.length,
       itemBuilder: (context, i) {
         final g = groups[i];
+        // An album holding the song playing right now keeps its name lit.
+        final playing = g.songs.any((s) => s.id == playingNow.value?.id);
         return InkWell(
           borderRadius: BorderRadius.circular(28),
           onTap: () => open(
@@ -461,11 +488,24 @@ class _AlbumGrid extends StatelessWidget {
                 ),
               ),
               SizedBox(height: 8),
-              Text(
-                g.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: FontWeight.w700),
+              Row(
+                children: [
+                  if (playing) ...[
+                    Icon(Icons.graphic_eq_rounded, size: 16, color: scheme.primary),
+                    SizedBox(width: 4),
+                  ],
+                  Expanded(
+                    child: Text(
+                      g.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: playing ? scheme.primary : null,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               Text(
                 tr('${g.subtitle} | ${g.songs.length} أغنية'),
@@ -477,6 +517,7 @@ class _AlbumGrid extends StatelessWidget {
           ),
         );
       },
+      ),
     );
   }
 }
@@ -522,7 +563,9 @@ class _FolderLevel extends StatelessWidget {
             }
             return ValueListenableBuilder<int>(
               valueListenable: selectionTick,
-              builder: (context, _, __) => SelectableScopeRegistrar(
+              builder: (context, _, __) => ValueListenableBuilder(
+              valueListenable: playingNow,
+              builder: (context, now, _) => SelectableScopeRegistrar(
               scope: SelectableScope(
                 songIds: [for (final s in shown) s.id],
                 folderPaths: [for (final name in names) '$prefix$name'],
@@ -540,21 +583,18 @@ class _FolderLevel extends StatelessWidget {
                       contentPadding: EdgeInsetsDirectional.only(start: Gap.page, end: 12),
                       selected: selection.hasFolder('$prefix$name'),
                       selectedTileColor: scheme.primary.withValues(alpha: 0.08),
-                      leading: selection.active
-                          ? SizedBox(
-                              width: Gap.tile,
-                              height: Gap.tile,
-                              child: Icon(
-                                selection.hasFolder('$prefix$name')
-                                    ? Icons.check_circle_rounded
-                                    : Icons.radio_button_unchecked,
-                                size: 26,
-                                color: selection.hasFolder('$prefix$name')
-                                    ? scheme.primary
-                                    : scheme.outline,
-                              ),
-                            )
-                          : ArtTile(child: Icon(Icons.folder_outlined, color: scheme.onSurface)),
+                      tileColor: !selection.active &&
+                              !selection.hasFolder('$prefix$name') &&
+                              now?.inFolder('$prefix$name') == true
+                          ? scheme.primary.withValues(alpha: 0.10)
+                          : null,
+                      leading: PickTile(
+                        selecting: selection.active,
+                        picked: selection.hasFolder('$prefix$name'),
+                        child: ArtTile(
+                          child: Icon(Icons.folder_outlined, color: scheme.onSurface),
+                        ),
+                      ),
                       title: Text(
                         name,
                         maxLines: 1,
@@ -562,7 +602,10 @@ class _FolderLevel extends StatelessWidget {
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(
-                        tr('${_subCount(subs[name]!, '$prefix$name')} مجلد | ${subs[name]!.length} أغنية'),
+                        // Both numbers are for this folder alone: the folders
+                        // one level down and the songs sitting right in it.
+                        tr('${_subCount(subs[name]!, '$prefix$name')} مجلد | '
+                            '${subs[name]!.where((s) => s.folder == '$prefix$name').length} أغنية'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -611,6 +654,7 @@ class _FolderLevel extends StatelessWidget {
                     },
                   ),
               ],
+            ),
             ),
             ),
             );

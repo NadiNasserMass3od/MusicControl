@@ -151,6 +151,7 @@ class _LyricsFetchPageState extends State<LyricsFetchPage> {
                 ),
                 SizedBox(height: 12),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: TextFormField(
