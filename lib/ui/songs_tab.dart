@@ -42,7 +42,11 @@ class SongList extends StatelessWidget {
     }
     return ValueListenableBuilder<int>(
             valueListenable: selectionTick,
-            builder: (context, _, __) => IndexedListView(
+            builder: (context, _, __) => SelectableScopeRegistrar(
+              scope: SelectableScope(
+                songIds: selectable ? [for (final s in songs) s.id] : const [],
+              ),
+              child: IndexedListView(
               count: songs.length,
               showRail: rail,
               nameOf: (i) => songs[i].title,
@@ -69,6 +73,7 @@ class SongList extends StatelessWidget {
                   onRemove: onRemove == null ? null : () => onRemove!(song),
                 );
               },
+            ),
             ),
           );
   }

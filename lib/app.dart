@@ -16,12 +16,15 @@ class MusicControlApp extends StatelessWidget {
       valueListenable: AppSettings.language,
       builder: (context, lang, _) => ValueListenableBuilder<String>(
         valueListenable: AppSettings.themeMode,
-        builder: (context, mode, _) => _app(mode, lang),
+        builder: (context, mode, _) => ValueListenableBuilder<String>(
+          valueListenable: AppSettings.accent,
+          builder: (context, accent, _) => _app(mode, lang, accent),
+        ),
       ),
     );
   }
 
-  Widget _app(String mode, String lang) {
+  Widget _app(String mode, String lang, String accent) {
     return MaterialApp(
       title: lang == 'en' ? 'Music Player' : 'مشغل الموسيقى',
       debugShowCheckedModeBanner: false,
@@ -63,8 +66,8 @@ class MusicControlApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      theme: _theme(Brightness.light),
-      darkTheme: _theme(Brightness.dark),
+      theme: _theme(Brightness.light, accent),
+      darkTheme: _theme(Brightness.dark, accent),
       themeMode: switch (mode) {
         'dark' => ThemeMode.dark,
         'system' => ThemeMode.system,
@@ -74,17 +77,24 @@ class MusicControlApp extends StatelessWidget {
     );
   }
 
-  ThemeData _theme(Brightness b) {
+  ThemeData _theme(Brightness b, String accent) {
     final dark = b == Brightness.dark;
-    const seed = Color(0xFF1E88E5);
-    final base = ColorScheme.fromSeed(seedColor: seed, brightness: b);
+    final main = Color(AppSettings.accentColors[accent] ?? 0xFF1565C0);
+    final hsl = HSLColor.fromColor(main);
+    final lightMain = hsl.withLightness((hsl.lightness + 0.2).clamp(0.0, 0.8)).toColor();
+    final container = HSLColor.fromAHSL(1, hsl.hue, 0.6, 0.90).toColor();
+    final onContainer = HSLColor.fromAHSL(1, hsl.hue, 0.7, 0.14).toColor();
+    final darkContainer = HSLColor.fromAHSL(1, hsl.hue, 0.35, 0.16).toColor();
+    final base = ColorScheme.fromSeed(seedColor: main, brightness: b);
     final scheme = dark
         ? base.copyWith(
             surface: const Color(0xFF000000),
             surfaceContainerLowest: const Color(0xFF18181A),
             surfaceContainer: const Color(0xFF18181A),
             surfaceContainerHigh: const Color(0xFF3A3A3D),
-            primary: const Color(0xFF4D82FF),
+            primary: lightMain,
+            primaryContainer: darkContainer,
+            onPrimaryContainer: const Color(0xFFFFFFFF),
             onSurfaceVariant: const Color(0xFF9A9AA0),
           )
         : base.copyWith(
@@ -92,9 +102,9 @@ class MusicControlApp extends StatelessWidget {
             surfaceContainerLowest: const Color(0xFFFFFFFF),
             surfaceContainer: const Color(0xFFFFFFFF),
             surfaceContainerHigh: const Color(0xFFE9ECF0),
-            primary: const Color(0xFF1565C0),
-            primaryContainer: const Color(0xFFD6E6FB),
-            onPrimaryContainer: const Color(0xFF0B2A52),
+            primary: main,
+            primaryContainer: container,
+            onPrimaryContainer: onContainer,
           );
     return ThemeData(
       colorScheme: scheme,

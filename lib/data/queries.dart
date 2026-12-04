@@ -183,21 +183,6 @@ extension AppQueries on AppDatabase {
   }
 
   /// Folders with their song counts (hidden ones included), for the settings.
-  Future<List<FolderInfo>> allFolders() async {
-    final rows = await customSelect(
-      "SELECT folder, COUNT(*) AS cnt, MAX(hidden) AS hid FROM songs "
-      "WHERE folder <> '' GROUP BY folder ORDER BY folder",
-      readsFrom: {songs},
-    ).get();
-    return rows
-        .map((r) => FolderInfo(
-              r.read<String>('folder'),
-              r.read<int>('cnt'),
-              r.read<int>('hid') == 1,
-            ))
-        .toList();
-  }
-
   /// Every folder path in the library, hidden ones included.
   Future<List<String>> folderPaths() async {
     final rows = await customSelect(
@@ -205,6 +190,20 @@ extension AppQueries on AppDatabase {
       readsFrom: {songs},
     ).get();
     return [for (final r in rows) r.read<String>('folder')];
+  }
+
+  /// Every folder that has songs in it, with how many sit directly in it.
+  /// Hidden songs are counted too: this feeds the hide screen.
+  Future<List<FolderInfo>> allFolders() async {
+    final rows = await customSelect(
+      "SELECT folder, COUNT(*) AS cnt FROM songs WHERE folder <> '' GROUP BY folder",
+      readsFrom: {songs},
+    ).get();
+    final out = [
+      for (final r in rows) FolderInfo(r.read<String>('folder'), r.read<int>('cnt'), false),
+    ];
+    out.sort((a, b) => a.path.toLowerCase().compareTo(b.path.toLowerCase()));
+    return out;
   }
 
   /// The folders directly under [root], each with the song count of everything

@@ -204,7 +204,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           onHideFolders: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               settings: RouteSettings(name: '/settings/folders'),
-              builder: (_) => FoldersSettingsPage(levelPath: folderLevel.value),
+              builder: (_) => const FoldersSettingsPage(),
             ),
           ),
         ),
@@ -224,29 +224,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   /// While rows are picked this takes over the whole top bar: close, how many,
-  /// play. The tab strip goes away with it, like Samsung Music.
+  /// pick all, play, and the rest of the actions.
   AppBar _selectionBar(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return AppBar(
-      backgroundColor: scheme.surface,
-      leading: IconButton(
-        tooltip: tr('إلغاء'),
-        icon: const Icon(Icons.close_rounded),
-        onPressed: clearSelection,
+    return selectionAppBar(context, actions: [
+      selectionSelectAll(context),
+      IconButton(
+        tooltip: tr('تشغيل المحدد'),
+        icon: const Icon(Icons.play_arrow_rounded, size: 30),
+        onPressed: () => playSelection(context),
       ),
-      title: Text(
-        tr('${selection.count} محدد'),
-        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: scheme.onSurface),
+      PopupMenuButton<String>(
+        tooltip: tr('المزيد'),
+        icon: const Icon(Icons.more_vert_rounded),
+        onSelected: (v) => runSelectionAction(context, v),
+        itemBuilder: (_) => selectionMenu(),
       ),
-      actions: [
-        IconButton(
-          tooltip: tr('تشغيل المحدد'),
-          icon: const Icon(Icons.play_arrow_rounded, size: 30),
-          onPressed: () => playSelection(context),
-        ),
-        const SizedBox(width: 8),
-      ],
-    );
+    ]);
   }
 
   @override

@@ -25,7 +25,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
   bool _pushed = false;
 
   void _start(DragStartDetails _) {
-    _from = playerDrag.value;
+    // The notifier starts at 1 (open), so only trust it while a player exists.
+    _from = playerSettle == null ? 0 : playerDrag.value;
     _pushed = false;
   }
 
@@ -43,13 +44,14 @@ class _MiniPlayerState extends State<MiniPlayer> {
   }
 
   void _end(DragEndDetails d) {
-    final v = d.primaryVelocity ?? 0;
-    final open = v < -600 || (v.abs() <= 600 && playerDrag.value > 0.35);
+    final h = MediaQuery.of(context).size.height;
+    final v = (d.primaryVelocity ?? 0) / h * -1;
+    final open = v > 0.8 || (v.abs() <= 0.8 && playerDrag.value > 0.35);
     if (!_pushed) {
       if (open) openPlayer(context, animateIn: true);
       return;
     }
-    playerSettle?.call(open ? 1 : 0);
+    playerSettle?.call(open ? 1 : 0, v);
   }
 
   @override
@@ -106,7 +108,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
             color: scheme.primaryContainer,
             borderRadius: BorderRadius.circular(32),
             clipBehavior: Clip.antiAlias,
-            child: InkWell(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () => openPlayer(context),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,

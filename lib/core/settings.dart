@@ -111,6 +111,22 @@ class AppSettings {
   /// 'light' (default), 'dark' or 'system'.
   static final ValueNotifier<String> themeMode = ValueNotifier<String>('light');
 
+  /// Keep the lyrics with the song file (.lrc next to it, and inside the tag).
+  static final ValueNotifier<bool> lyricsInFile = ValueNotifier<bool>(true);
+
+  /// Accent palette key, see [accentColors].
+  static final ValueNotifier<String> accent = ValueNotifier<String>('blue');
+
+  /// The colour themes: key to accent colour. Light and dark both use them.
+  static const Map<String, int> accentColors = {
+    'blue': 0xFF1565C0,
+    'coral': 0xFFE8452C,
+    'green': 0xFF2E7D32,
+    'purple': 0xFF6A4CC3,
+    'teal': 0xFF00897B,
+    'pink': 0xFFD81B60,
+  };
+
   static Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();
@@ -144,6 +160,9 @@ class AppSettings {
       showArtwork.value = p.getBool('showArtwork') ?? true;
       showMiniPlayer.value = p.getBool('showMiniPlayer') ?? true;
       themeMode.value = p.getString('themeMode') ?? 'light';
+      lyricsInFile.value = p.getBool('lyricsInFile') ?? true;
+      final a = p.getString('accent');
+      accent.value = accentColors.containsKey(a) ? a! : 'blue';
       language.value = p.getString('language') == 'en' ? 'en' : 'ar';
     } catch (_) {
       // Defaults stay.
@@ -301,6 +320,17 @@ class AppSettings {
   static Future<void> setLanguage(String v) async {
     language.value = v == 'en' ? 'en' : 'ar';
     await _prefs?.setString('language', language.value);
+  }
+
+  static Future<void> setLyricsInFile(bool v) async {
+    lyricsInFile.value = v;
+    await _prefs?.setBool('lyricsInFile', v);
+  }
+
+  static Future<void> setAccent(String v) async {
+    if (!accentColors.containsKey(v)) return;
+    accent.value = v;
+    await _prefs?.setString('accent', v);
   }
 
   static Future<void> setThemeMode(String v) async {

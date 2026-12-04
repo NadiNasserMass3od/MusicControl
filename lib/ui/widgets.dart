@@ -3,8 +3,9 @@ import '../data/database.dart' show Song;
 import '../data/queries.dart';
 import '../core/i18n.dart';
 import '../core/settings.dart';
-import '../main.dart' show db;
-import 'song_tile.dart' show playFrom, showMessage;
+import '../main.dart' show db, audioHandler, ensureAudio;
+import 'playlist_sheet.dart';
+import 'song_tile.dart' show playFrom, showMessage, withAudio;
 import 'songs_tab.dart' show SongList, SongsTab;
 
 /// Spacing and type scale used everywhere, so screens line up.
@@ -312,16 +313,21 @@ class Selection {
   final Set<int> songs = <int>{};
   final Set<String> folders = <String>{};
 
+  /// Positions in the play queue, picked on the queue screen.
+  final Set<int> slots = <int>{};
+
   void clear() {
     songs.clear();
     folders.clear();
+    slots.clear();
   }
 
-  bool get active => songs.isNotEmpty || folders.isNotEmpty;
-  int get count => songs.length + folders.length;
+  bool get active => songs.isNotEmpty || folders.isNotEmpty || slots.isNotEmpty;
+  int get count => songs.length + folders.length + slots.length;
 
   bool hasSong(int id) => songs.contains(id);
   bool hasFolder(String path) => folders.contains(path);
+  bool hasSlot(int index) => slots.contains(index);
 
   void toggleSong(int id) {
     if (!songs.remove(id)) songs.add(id);
@@ -329,6 +335,10 @@ class Selection {
 
   void toggleFolder(String path) {
     if (!folders.remove(path)) folders.add(path);
+  }
+
+  void toggleSlot(int index) {
+    if (!slots.remove(index)) slots.add(index);
   }
 }
 
@@ -364,6 +374,168 @@ Future<void> playSelection(BuildContext context) async {
   await playFrom(context, list, 0);
 }
 
+/// The rows the list on screen can select, so Select all knows what "all"
+/// means there. Each list publishes its own while it is on screen.
+class SelectableScope {
+  const SelectableScope({
+    this.songIds = const [],
+    this.folderPaths = const [],
+    this.slots = const [],
+  });
+
+  final List<int> songIds;
+  final List<String> folderPaths;
+  final List<int> slots;
+
+  int get total => songIds.length + folderPaths.length + slots.length;
+}
+
+SelectableScope? _scope;
+
+/// Publishes [scope] while it is built and drops it when the list goes away.
+class SelectableScopeRegistrar extends StatefulWidget {
+  const SelectableScopeRegistrar({super.key, required this.scope, required this.child});
+
+  final SelectableScope scope;
+  final Widget child;
+
+  @override
+  State<SelectableScopeRegistrar> createState() => _SelectableScopeRegistrarState();
+}
+
+class _SelectableScopeRegistrarState extends State<SelectableScopeRegistrar> {
+  @override
+  void initState() {
+    super.initState();
+    _scope = widget.scope;
+  }
+
+  @override
+  void didUpdateWidget(SelectableScopeRegistrar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _scope = widget.scope;
+  }
+
+  @override
+  void dispose() {
+    if (identical(_scope, widget.scope)) _scope = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Picks everything the list on screen can pick, or clears it when it all is
+/// already picked.
+Widget selectionSelectAll(BuildContext context) {
+  final scope = _scope;
+  if (scope == null || scope.total == 0) return const SizedBox.shrink();
+  final all = selection.count >= scope.total;
+  return IconButton(
+    tooltip: tr(all ? 'إلغاء التحديد' : 'تحديد الكل'),
+    icon: Icon(all ? Icons.done_all_rounded : Icons.select_all_rounded),
+    onPressed: () {
+      if (all) {
+        clearSelection();
+        return;
+      }
+      selection.songs.addAll(scope.songIds);
+      selection.folders.addAll(scope.folderPaths);
+      selection.slots.addAll(scope.slots);
+      selectionChanged();
+    },
+  );
+}
+
+/// The top bar shown while rows are picked: close, how many, then the actions
+/// that fit the screen.
+AppBar selectionAppBar(BuildContext context, {List<Widget> actions = const []}) {
+  final scheme = Theme.of(context).colorScheme;
+  return AppBar(
+    backgroundColor: scheme.surface,
+    leading: IconButton(
+      tooltip: tr('إلغاء'),
+      icon: const Icon(Icons.close_rounded),
+      onPressed: clearSelection,
+    ),
+    title: Text(
+      tr('${selection.count} محدد'),
+      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: scheme.onSurface),
+    ),
+    actions: [...actions, const SizedBox(width: 8)],
+  );
+}
+
+/// The extra things a picked set of songs can be sent to.
+List<PopupMenuEntry<String>> selectionMenu() => [
+      PopupMenuItem(value: 'queue', child: Text(tr('إضافة لقائمة الانتظار'))),
+      PopupMenuItem(value: 'playlist', child: Text(tr('إضافة لقائمة تشغيل'))),
+      PopupMenuItem(value: 'fav', child: Text(tr('إضافة للمفضلة'))),
+      PopupMenuItem(value: 'unqueue', child: Text(tr('إزالة من قائمة الانتظار'))),
+    ];
+
+Future<void> runSelectionAction(BuildContext context, String action) async {
+  if (action == 'unqueue') {
+    await removeSelectionFromQueue(context);
+    return;
+  }
+  final songs = await selectionSongs();
+  if (songs.isEmpty) {
+    if (context.mounted) showMessage(context, tr('مفيش أغاني في التحديد'));
+    return;
+  }
+  switch (action) {
+    case 'queue':
+      await withAudio(context, () async {
+        for (final song in songs) {
+          await audioHandler.addToQueue(song);
+        }
+      });
+      if (context.mounted) showMessage(context, tr('اتضافت لقائمة الانتظار'));
+    case 'playlist':
+      await showAddToPlaylistSheet(context, [for (final s in songs) s.id]);
+    case 'fav':
+      final added = await AppSettings.addFavorites([for (final s in songs) s.id]);
+      if (!context.mounted) return;
+      showMessage(
+        context,
+        added == 0
+            ? tr('كل الأغاني دي في المفضلة خلاص')
+            : tr('اتضافت $added أغنية للمفضلة'),
+      );
+  }
+}
+
+/// Takes the picked rows out of the play queue: the queue positions picked on
+/// the queue screen, and any queued copy of a picked song.
+Future<void> removeSelectionFromQueue(BuildContext context) async {
+  try {
+    await ensureAudio().timeout(const Duration(seconds: 15));
+  } catch (_) {
+    if (context.mounted) showMessage(context, tr('خدمة الصوت لسه مابدأتش، جرب تاني بعد ثواني'));
+    return;
+  }
+  final ids = <int>{for (final s in await selectionSongs()) s.id};
+  final items = [...audioHandler.queue.value];
+  var removed = 0;
+  for (var i = items.length - 1; i >= 0; i--) {
+    final sid = items[i].extras?['songId'];
+    final picked = selection.slots.contains(i) || (sid is int && ids.contains(sid));
+    if (!picked) continue;
+    await audioHandler.removeFromQueue(i);
+    removed++;
+  }
+  clearSelection();
+  if (!context.mounted) return;
+  showMessage(
+    context,
+    removed == 0
+        ? tr('مفيش حاجة منهم في قائمة الانتظار')
+        : tr('اتشالوا من قائمة الانتظار'),
+  );
+}
+
 /// The folder in front of the user in the folders tab, so the hide-folders
 /// screen can list that level only. Null means the storage root.
 final ValueNotifier<String?> folderLevel = ValueNotifier<String?>(null);
@@ -387,6 +559,48 @@ Future<void> favoriteAll(BuildContext context, List<Song> songs) async {
 
 /// One tight row at the top of a folder, album, artist or playlist: its name,
 /// how many songs, then sort, favourites and shuffle. No path, no chevrons.
+/// One line of text that, when too long, drops its beginning and starts with
+/// an ellipsis, so the end (the current folder) always stays visible.
+class StartEllipsisText extends StatelessWidget {
+  const StartEllipsisText(this.text, {super.key, this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final dir = Directionality.of(context);
+    return LayoutBuilder(
+      builder: (context, c) {
+        bool fits(String t) {
+          final tp = TextPainter(
+            text: TextSpan(text: t, style: style),
+            maxLines: 1,
+            textDirection: dir,
+          )..layout();
+          return tp.width <= c.maxWidth;
+        }
+
+        var out = text;
+        if (!fits(text)) {
+          var lo = 0;
+          var hi = text.length;
+          while (lo < hi) {
+            final mid = (lo + hi) ~/ 2;
+            if (fits('\u2026${text.substring(mid)}')) {
+              hi = mid;
+            } else {
+              lo = mid + 1;
+            }
+          }
+          out = lo >= text.length ? '\u2026' : '\u2026${text.substring(lo)}';
+        }
+        return Text(out, maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: style);
+      },
+    );
+  }
+}
+
 class DrillHeader extends StatelessWidget {
   const DrillHeader({
     super.key,
@@ -420,19 +634,22 @@ class DrillHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              path ?? title,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
-              style: path == null
-                  ? const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)
-                  : TextStyle(
+            child: path == null
+                ? Text(
+                    title,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                  )
+                : StartEllipsisText(
+                    path!,
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: scheme.onSurfaceVariant,
                     ),
-            ),
+                  ),
           ),
           if (countText.isNotEmpty)
             Text(

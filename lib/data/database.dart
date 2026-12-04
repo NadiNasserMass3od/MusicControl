@@ -140,8 +140,8 @@ class AppDatabase extends _$AppDatabase {
     for (final f in hiddenFolders) {
       // The folder and everything under it.
       await customUpdate(
-        "UPDATE songs SET hidden = 1 WHERE folder = ?1 OR folder LIKE ?2",
-        variables: [Variable<String>(f), Variable<String>('$f/%')],
+        "UPDATE songs SET hidden = 1 WHERE folder = ?1 OR substr(folder, 1, length(?2)) = ?2",
+        variables: [Variable<String>(f), Variable<String>('$f/')],
         updates: {songs},
       );
     }

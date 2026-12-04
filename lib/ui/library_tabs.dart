@@ -299,7 +299,11 @@ class _GroupList extends StatelessWidget {
         ? Center(child: Text(tr(emptyText)))
         : ValueListenableBuilder<int>(
             valueListenable: selectionTick,
-            builder: (context, _, __) => IndexedListView(
+            builder: (context, _, __) => SelectableScopeRegistrar(
+            scope: SelectableScope(
+              folderPaths: selectable ? [for (final g in groups) g.path] : const [],
+            ),
+            child: IndexedListView(
             count: groups.length,
             showRail: rail,
             nameOf: (i) => groups[i].name,
@@ -363,6 +367,7 @@ class _GroupList extends StatelessWidget {
                 ),
               );
             },
+          ),
           ),
           );
     if (header == null) return list;
@@ -511,7 +516,12 @@ class _FolderLevel extends StatelessWidget {
             }
             return ValueListenableBuilder<int>(
               valueListenable: selectionTick,
-              builder: (context, _, __) => ListView(
+              builder: (context, _, __) => SelectableScopeRegistrar(
+              scope: SelectableScope(
+                songIds: [for (final s in shown) s.id],
+                folderPaths: [for (final name in names) '$prefix$name'],
+              ),
+              child: ListView(
               children: [
                 for (final name in names)
                   Container(
@@ -595,6 +605,7 @@ class _FolderLevel extends StatelessWidget {
                     },
                   ),
               ],
+            ),
             ),
             );
         },

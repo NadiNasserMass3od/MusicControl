@@ -1,6 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import '../core/i18n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 
 import 'package:just_audio/just_audio.dart' show LoopMode;
 import 'package:on_audio_query_pluse/on_audio_query.dart';
@@ -32,7 +33,7 @@ final ValueNotifier<double> playerDrag = ValueNotifier<double>(1);
 
 /// Set while the player is open, so a drag that started on the mini player can
 /// finish smoothly: 1 opens, 0 closes and pops.
-void Function(double target)? playerSettle;
+void Function(double target, [double velocity])? playerSettle;
 
 /// Pushes the player. [animateIn] is false when the finger already opened it.
 void openPlayer(BuildContext context, {bool animateIn = true, double from = 0}) {
@@ -67,6 +68,7 @@ class _NowPlayingPageState extends State<NowPlayingPage>
     with SingleTickerProviderStateMixin {
   bool _lyricsView = false;
   bool _volume = false;
+  bool _allowPop = false;
   double _dragFrom = 1;
 
   late final AnimationController _anim = AnimationController(
@@ -91,22 +93,36 @@ class _NowPlayingPageState extends State<NowPlayingPage>
     super.dispose();
   }
 
-  /// Slides the sheet to [target]; closing pops the page when it gets there.
-  Future<void> _settle(double target) async {
+  /// Settles the sheet at [target] with a spring that starts from where the
+  /// finger let go, with the finger's speed ([velocity] in sheets per second,
+  /// positive opens). Closing pops the page when it gets there.
+  Future<void> _settle(double target, [double velocity = 0]) async {
     final from = playerDrag.value;
-    if ((from - target).abs() < 0.01) {
-      if (target == 0 && mounted) Navigator.of(context).pop();
+    if ((from - target).abs() < 0.005 && velocity.abs() < 0.2) {
+      playerDrag.value = target;
+      if (target == 0) _close();
       return;
     }
     _anim.stop();
     _anim.value = from;
-    final ms = (260 * (target - from).abs()).round().clamp(90, 320);
-    await _anim.animateTo(
+    await _anim.animateWith(SpringSimulation(
+      const SpringDescription(mass: 1, stiffness: 420, damping: 38),
+      from,
       target,
-      duration: Duration(milliseconds: ms),
-      curve: Curves.easeOut,
-    );
-    if (target == 0 && mounted) Navigator.of(context).pop();
+      velocity,
+      snapToEnd: true,
+    ));
+    if (target == 0) _close();
+  }
+
+  /// Pops the page once the card is back at the pill. Back gestures are
+  /// caught earlier and animated down first.
+  void _close() {
+    if (!mounted) return;
+    setState(() => _allowPop = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop();
+    });
   }
 
   void _dragStart(DragStartDetails _) {
@@ -121,9 +137,10 @@ class _NowPlayingPageState extends State<NowPlayingPage>
   }
 
   void _dragEnd(DragEndDetails d) {
-    final v = d.primaryVelocity ?? 0;
-    final open = v < -600 || (v.abs() <= 600 && playerDrag.value > 0.75);
-    _settle(open ? 1 : 0);
+    final h = MediaQuery.of(context).size.height;
+    final v = (d.primaryVelocity ?? 0) / h * -1;
+    final open = v > 0.8 || (v.abs() <= 0.8 && playerDrag.value > 0.75);
+    _settle(open ? 1 : 0, v);
   }
 
   Future<Song?> _current() async {
@@ -310,11 +327,27 @@ class _NowPlayingPageState extends State<NowPlayingPage>
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return ValueListenableBuilder<double>(
       valueListenable: playerDrag,
       builder: (context, p, _) {
-        final h = MediaQuery.of(context).size.height;
-        return Stack(
+        final mq = MediaQuery.of(context);
+        final h = mq.size.height;
+        // The card starts as the mini player pill and grows to the whole
+        // screen: its top edge, side margins, bottom margin and corners all
+        // follow the finger together.
+        final pillBottom = 8 + mq.padding.bottom;
+        final top = (h - pillBottom - 64) * (1 - p);
+        final side = 12.0 * (1 - p);
+        final bottom = pillBottom * (1 - p);
+        final radius = 32.0 * (1 - p);
+        final fade = ((p - 0.15) / 0.55).clamp(0.0, 1.0);
+        return PopScope(
+          canPop: _allowPop,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _settle(0);
+          },
+          child: Stack(
           children: [
             Positioned.fill(
               child: GestureDetector(
@@ -322,13 +355,28 @@ class _NowPlayingPageState extends State<NowPlayingPage>
                 child: ColoredBox(color: Colors.black.withValues(alpha: 0.35 * p)),
               ),
             ),
-            Positioned.fill(
-              child: Transform.translate(
-                offset: Offset(0, (1 - p) * h),
-                child: _page(context),
+            Positioned(
+              left: side,
+              right: side,
+              top: top,
+              bottom: bottom,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(radius),
+                child: ColoredBox(
+                  color: Color.lerp(scheme.primaryContainer, scheme.surface, p)!,
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minWidth: mq.size.width,
+                    maxWidth: mq.size.width,
+                    minHeight: h,
+                    maxHeight: h,
+                    child: Opacity(opacity: fade, child: _page(context)),
+                  ),
+                ),
               ),
             ),
           ],
+          ),
         );
       },
     );
@@ -551,6 +599,8 @@ class _LyricsFaceState extends State<_LyricsFace> {
   final ScrollController _scroll = ScrollController();
   String _plain = '';
   List<LrcLine> _lines = const [];
+  List<String> _plainLines = const [];
+  bool _approx = false;
   bool _loaded = false;
   int _last = -1;
   static const double _lineHeight = 46;
@@ -568,6 +618,8 @@ class _LyricsFaceState extends State<_LyricsFace> {
       _last = -1;
       _loaded = false;
       _lines = const [];
+      _plainLines = const [];
+      _approx = false;
       _plain = '';
       _load();
     }
@@ -589,6 +641,14 @@ class _LyricsFaceState extends State<_LyricsFace> {
         _lines = (synced == null || synced.trim().isEmpty)
             ? const <LrcLine>[]
             : parseLrc(synced);
+        _approx = false;
+        _plainLines = _lines.isNotEmpty
+            ? const <String>[]
+            : _plain
+                .split(RegExp(r'\r?\n'))
+                .map((e) => e.trim())
+                .where((e) => e.isNotEmpty)
+                .toList();
         _loaded = true;
       });
     } catch (_) {
@@ -626,11 +686,48 @@ class _LyricsFaceState extends State<_LyricsFace> {
             onTap: widget.onTap,
             child: !_loaded
                 ? const Center(child: CircularProgressIndicator())
-                : _lines.isEmpty
-                    ? _plainView(scheme)
-                    : _synced(scheme),
+                : _lines.isNotEmpty
+                    ? _synced(scheme)
+                    : _plainLines.length >= 2
+                        ? _estimated(scheme)
+                        : _plainView(scheme),
           ),
         ),
+      ],
+    );
+  }
+
+  /// Plain lyrics: spread the lines over the song, weighted by length, after
+  /// a short lead-in and before a short tail. It is a guess, so it is labelled.
+  List<LrcLine> _estimate(Duration total) {
+    final ms = total.inMilliseconds;
+    final lead = (ms * 0.05).round();
+    final span = (ms * 0.90).round();
+    final weights = [for (final t in _plainLines) t.runes.length + 8];
+    final sum = weights.fold<int>(0, (a, b) => a + b);
+    var acc = 0;
+    final out = <LrcLine>[];
+    for (var i = 0; i < _plainLines.length; i++) {
+      out.add(LrcLine(Duration(milliseconds: lead + (span * acc / sum).round()), _plainLines[i]));
+      acc += weights[i];
+    }
+    return out;
+  }
+
+  Widget _estimated(ColorScheme scheme) {
+    final total = audioHandler.mediaItem.value?.duration;
+    if (total == null || total.inMilliseconds <= 0) return _plainView(scheme);
+    final lines = _estimate(total);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(
+            tr('تزامن تقريبي'),
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          ),
+        ),
+        Expanded(child: _synced(scheme, lines)),
       ],
     );
   }
@@ -665,14 +762,15 @@ class _LyricsFaceState extends State<_LyricsFace> {
     );
   }
 
-  Widget _synced(ColorScheme scheme) {
+  Widget _synced(ColorScheme scheme, [List<LrcLine>? given]) {
+    final lines = given ?? _lines;
     return StreamBuilder<Duration>(
       stream: AudioService.position,
       builder: (context, snap) {
         final pos = snap.data ?? Duration.zero;
         var current = -1;
-        for (var i = 0; i < _lines.length; i++) {
-          if (_lines[i].time <= pos) {
+        for (var i = 0; i < lines.length; i++) {
+          if (lines[i].time <= pos) {
             current = i;
           } else {
             break;
@@ -694,15 +792,15 @@ class _LyricsFaceState extends State<_LyricsFace> {
         }
         return ListView.builder(
           controller: _scroll,
-          itemCount: _lines.length,
+          itemCount: lines.length,
           itemExtent: _lineHeight,
           itemBuilder: (context, i) {
             final active = i == current;
             return InkWell(
-              onTap: () => audioHandler.seek(_lines[i].time),
+              onTap: () => audioHandler.seek(lines[i].time),
               child: Center(
                 child: Text(
-                  _lines[i].text,
+                  lines[i].text,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,

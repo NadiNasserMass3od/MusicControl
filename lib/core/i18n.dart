@@ -206,6 +206,14 @@ const Map<String, String> _en = {
   'يرجع كل الترتيبات للافتراضي': 'Puts every sort back to the default',
   'اترجعت كل الترتيبات للافتراضي': 'All sorts are back to the default',
   'كلمات من غير توقيت': 'Lyrics without timing',
+  'تزامن تقريبي': 'Approximate sync',
+  'لون التطبيق': 'App colour',
+  'حفظ الكلمات في ملف الأغنية': 'Save lyrics in the song file',
+  'الكلمات بتتحفظ في التطبيق بس': 'Lyrics are saved in the app only',
+  'الكلمات بتتحفظ في الملف وفي ملف .lrc جنبه': 'Lyrics are saved inside the file and in a .lrc next to it',
+  'فعّل الوصول لكل الملفات من تحت': 'Turn on all files access below',
+  'الوصول لكل الملفات': 'All files access',
+  'عشان الكلمات تتكتب جنب الأغاني': 'So the lyrics can be written next to the songs',
   'المصدر مبعتش توقيت للكلمات، فمفيش سطر بيتحدد': 'The source sent no timing, so no line is highlighted',
   'قائمة مؤقتة': 'Temporary queue',
 };
@@ -258,6 +266,13 @@ const Map<String, String> _frag = {
   '" أكتر من ': '" took more than ',
   ' للمفضلة': ' to favorites',
   ' محدد': ' selected',
+  'تحديد الكل': 'Select all',
+  'إلغاء التحديد': 'Clear selection',
+  'إزالة من قائمة الانتظار': 'Remove from queue',
+  'اتشالوا من قائمة الانتظار': 'Removed from the queue',
+  'مفيش حاجة منهم في قائمة الانتظار': 'None of them are in the queue',
+  'مفيش أغاني في التحديد': 'No songs selected',
+  'مخفي مع المجلد اللي فوقه': 'Hidden with the folder above it',
 };
 
 List<MapEntry<String, String>>? _fragSorted;

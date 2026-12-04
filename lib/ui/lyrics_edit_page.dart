@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../core/arabic_normalizer.dart';
 import '../data/database.dart';
+import '../data/lyrics_file_writer.dart';
 import '../data/lyrics_service.dart';
 import '../data/queries.dart';
 import '../main.dart';
@@ -76,6 +77,7 @@ class _LyricsEditPageState extends State<LyricsEditPage> {
           releaseYear: Value(year.isEmpty ? null : year),
         ),
       );
+      await LyricsFileWriter.write(widget.song, plain, synced ? text : null);
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) {

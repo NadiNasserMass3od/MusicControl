@@ -1,23 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The same mark for themed icons; the system draws it in one colour. -->
+<!-- The launcher mark: one eighth note, inside the 72dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M23.3,69.9a10.6,8.5 0 1,0 21.2,0a10.6,8.5 0 1,0 -21.2,0z" />
+        android:fillColor="#FF000000"
+        android:pathData="M31,72a13,10 0 1,0 26,0a13,10 0 1,0 -26,0z" />
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M42.3,36h7.4v33.9h-7.4z" />
+        android:fillColor="#FF000000"
+        android:pathData="M51,30h7.5v42h-7.5z" />
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M59.3,63.5a10.6,8.5 0 1,0 21.2,0a10.6,8.5 0 1,0 -21.2,0z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M78.4,29.6h7.4v33.9h-7.4z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M42.3,36L85.8,29.6L85.8,42.4L42.3,48.7z" />
+        android:fillColor="#FF000000"
+        android:pathData="M58.5,30L78,41L78,54L58.5,44z" />
 </vector>

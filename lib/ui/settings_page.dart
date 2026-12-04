@@ -16,6 +16,31 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  /// Whether writing next to the songs is allowed. Null while checking.
+  bool? _allFiles;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkFiles();
+  }
+
+  Future<void> _checkFiles() async {
+    try {
+      final ok = await Permission.manageExternalStorage.isGranted;
+      if (mounted) setState(() => _allFiles = ok);
+    } catch (_) {
+      if (mounted) setState(() => _allFiles = false);
+    }
+  }
+
+  Future<void> _askFiles() async {
+    final st = await Permission.manageExternalStorage.request();
+    if (!mounted) return;
+    setState(() => _allFiles = st.isGranted);
+    if (!st.isGranted) await openAppSettings();
+  }
+
   Future<void> _sleep() async {
     final choice = await showModalBottomSheet<int>(
       context: context,
@@ -185,6 +210,46 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
               ValueListenableBuilder<String>(
+                valueListenable: AppSettings.accent,
+                builder: (context, v, _) => Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(tr('لون التطبيق'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 14,
+                        runSpacing: 10,
+                        children: [
+                          for (final e in AppSettings.accentColors.entries)
+                            GestureDetector(
+                              onTap: () => AppSettings.setAccent(e.key),
+                              child: Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: Color(e.value),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: e.key == v
+                                        ? Theme.of(context).colorScheme.onSurface
+                                        : Colors.transparent,
+                                    width: 3,
+                                  ),
+                                ),
+                                child: e.key == v
+                                    ? const Icon(Icons.check_rounded, color: Colors.white)
+                                    : null,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              ValueListenableBuilder<String>(
                 valueListenable: AppSettings.language,
                 builder: (context, v, _) => ListTile(
                   title: Text(tr('اللغة')),
@@ -213,6 +278,32 @@ class _SettingsPageState extends State<SettingsPage> {
           SectionHeading(tr('الخصوصية')),
           SettingsCard(
             children: [
+              ValueListenableBuilder<bool>(
+                valueListenable: AppSettings.lyricsInFile,
+                builder: (context, on, _) => Column(
+                  children: [
+                    SwitchListTile(
+                      title: Text(tr('حفظ الكلمات في ملف الأغنية')),
+                      subtitle: Text(
+                        !on
+                            ? tr('الكلمات بتتحفظ في التطبيق بس')
+                            : _allFiles == true
+                                ? tr('الكلمات بتتحفظ في الملف وفي ملف .lrc جنبه')
+                                : tr('فعّل الوصول لكل الملفات من تحت'),
+                      ),
+                      value: on,
+                      onChanged: AppSettings.setLyricsInFile,
+                    ),
+                    if (on && _allFiles != true)
+                      ListTile(
+                        leading: const Icon(Icons.folder_shared_outlined),
+                        title: Text(tr('الوصول لكل الملفات')),
+                        subtitle: Text(tr('عشان الكلمات تتكتب جنب الأغاني')),
+                        onTap: _askFiles,
+                      ),
+                  ],
+                ),
+              ),
               ListTile(
                 title: Text(tr('الأذونات')),
                 onTap: () => openAppSettings(),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../core/arabic_normalizer.dart';
 import '../data/database.dart';
+import '../data/lyrics_file_writer.dart';
 import '../data/lyrics_service.dart';
 import '../data/queries.dart';
 import '../main.dart';
@@ -77,8 +78,8 @@ class _LyricsPageState extends State<LyricsPage> {
     });
   }
 
-  Future<void> _save(LyricsResult r) {
-    return db.saveLyrics(
+  Future<void> _save(LyricsResult r) async {
+    await db.saveLyrics(
       LyricsCompanion(
         songId: Value(widget.song.id),
         plain: Value(r.plain),
@@ -88,6 +89,7 @@ class _LyricsPageState extends State<LyricsPage> {
         textN: Value(normalizeArabic(r.plain)),
       ),
     );
+    await LyricsFileWriter.write(widget.song, r.plain, r.synced);
   }
 
   Future<void> _edit() async {
