@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../core/i18n.dart';
+import 'design.dart';
 
 import 'package:flutter/material.dart';
 
@@ -158,23 +159,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       message = tr('التطبيق محتاج إذن قراءة الأغاني اللي على موبايلك عشان يعرضها. أندرويد هيسأل عن "الموسيقى والصوت" وعن "الصور والفيديو" كمان، اسمح بالاتنين (التطبيق مش بيقرا صورك، ده شرط من مكتبة قراءة الأغاني).');
     }
     return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Column(
+      body: SafeArea(
+        child: EmptyState(
+          icon: Icons.library_music_rounded,
+          text: message,
+          action: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.library_music_rounded, size: 64),
-              SizedBox(height: 16),
-              Text(message, textAlign: TextAlign.center),
-              SizedBox(height: 16),
               if (!_blocked)
                 FilledButton(
                   onPressed: _ask,
                   child: Text(tr('اسمح بالوصول')),
                 ),
               if (_blocked || _askedBefore) ...[
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: _scanner.openSettings,
                   child: Text(tr('فتح إعدادات التطبيق')),
@@ -214,6 +212,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         tabAlignment: TabAlignment.start,
         dividerColor: Colors.transparent,
         indicatorSize: TabBarIndicatorSize.label,
+        indicator: UnderlineTabIndicator(
+          borderSide: BorderSide(width: 3, color: scheme.primary),
+          insets: const EdgeInsets.symmetric(horizontal: 2),
+          borderRadius: const BorderRadius.all(Radius.circular(3)),
+        ),
         labelPadding: EdgeInsets.symmetric(horizontal: 12),
         labelStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
         unselectedLabelStyle: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
@@ -267,9 +270,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   children: [
                     _Notices(),
                     Expanded(
-                      child: Material(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(D.sheet),
+                          boxShadow: softShadow(scheme),
+                        ),
+                        child: Material(
                         color: scheme.surfaceContainerLowest,
-                        borderRadius: BorderRadius.circular(28),
+                        borderRadius: BorderRadius.circular(D.sheet),
                         clipBehavior: Clip.antiAlias,
                         child: TabBarView(
                           children: [
@@ -277,6 +285,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               KeyedSubtree(key: ValueKey(t.key), child: _tabBody(t.key)),
                           ],
                         ),
+                      ),
                       ),
                     ),
                     SizedBox(height: 8),

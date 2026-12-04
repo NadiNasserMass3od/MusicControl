@@ -45,7 +45,7 @@ class _SongPickerPageState extends State<SongPickerPage> {
       body: Column(
         children: [
           Padding(
-            padding: EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             child: TextField(
               controller: _controller,
               autofocus: true,

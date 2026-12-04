@@ -1,5 +1,6 @@
 import 'package:audio_service/audio_service.dart';
 import '../core/i18n.dart';
+import 'design.dart';
 import 'package:flutter/material.dart';
 import 'package:on_audio_query_pluse/on_audio_query.dart';
 
@@ -104,7 +105,12 @@ class _MiniPlayerState extends State<MiniPlayer> {
         if (item == null) return SizedBox.shrink();
         return Padding(
           padding: EdgeInsets.fromLTRB(12, 4, 12, 8),
-          child: Material(
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(32),
+              boxShadow: softShadow(scheme),
+            ),
+            child: Material(
             color: scheme.primaryContainer,
             borderRadius: BorderRadius.circular(32),
             clipBehavior: Clip.antiAlias,
@@ -197,6 +203,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                 ),
               ),
             ),
+          ),
           ),
         );
       },

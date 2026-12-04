@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/i18n.dart';
+import 'design.dart';
 import 'package:on_audio_query_pluse/on_audio_query.dart';
 
 import '../core/settings.dart';
@@ -296,7 +297,7 @@ class _GroupList extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final list = groups.isEmpty
-        ? Center(child: Text(tr(emptyText)))
+        ? EmptyState(icon: icon, text: emptyText)
         : ValueListenableBuilder<int>(
             valueListenable: selectionTick,
             builder: (context, _, __) => SelectableScopeRegistrar(
@@ -409,7 +410,9 @@ class _AlbumGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (groups.isEmpty) return Center(child: Text(tr('مفيش حاجة لسه')));
+    if (groups.isEmpty) {
+      return const EmptyState(icon: Icons.album_outlined, text: 'مفيش حاجة لسه');
+    }
     final scheme = Theme.of(context).colorScheme;
     return GridView.builder(
       padding: EdgeInsets.fromLTRB(Gap.page, 8, Gap.page, 16),
@@ -512,7 +515,10 @@ class _FolderLevel extends StatelessWidget {
             final names = subs.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
             final shown = SongsTab.sorted(direct, by);
             if (names.isEmpty && shown.isEmpty) {
-              return Center(child: Text(tr('مفيش حاجة هنا')));
+              return const EmptyState(
+                icon: Icons.folder_open_rounded,
+                text: 'مفيش حاجة هنا',
+              );
             }
             return ValueListenableBuilder<int>(
               valueListenable: selectionTick,

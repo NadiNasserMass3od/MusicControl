@@ -1,5 +1,6 @@
 import 'package:audio_service/audio_service.dart';
 import '../core/i18n.dart';
+import 'design.dart';
 import 'package:flutter/material.dart';
 
 import 'package:on_audio_query_pluse/on_audio_query.dart';
@@ -80,14 +81,9 @@ class QueuePage extends StatelessWidget {
           builder: (context, queueSnap) {
             final items = queueSnap.data ?? <MediaItem>[];
             if (items.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(
-                    tr('القائمة فاضية. شغّل أغنية أو اضغط + عشان تضيف.'),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
+              return const EmptyState(
+                icon: Icons.queue_music_rounded,
+                text: 'القائمة فاضية. شغّل أغنية أو اضغط + عشان تضيف.',
               );
             }
             return StreamBuilder<PlaybackState>(

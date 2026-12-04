@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/i18n.dart';
+import 'design.dart';
 
 import '../data/database.dart';
 import '../data/queries.dart';
@@ -23,16 +24,34 @@ class PlaylistsTab extends StatelessWidget {
       builder: (context, snap) {
         final lists = snap.data ?? <PlaylistInfo>[];
         return ListView(
+          padding: const EdgeInsets.only(bottom: 16),
           children: [
-            ListTile(
-              leading: Icon(Icons.add_rounded),
-              title: Text(tr('قائمة تشغيل جديدة')),
-              onTap: () async {
-                final name = await askPlaylistName(context);
-                if (name != null) await db.createPlaylist(name);
-              },
+            AppCard(
+              margin: const EdgeInsetsDirectional.fromSTEB(D.page, 12, D.page, 0),
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.add_rounded),
+                  title: Text(tr('قائمة تشغيل جديدة')),
+                  onTap: () async {
+                    final name = await askPlaylistName(context);
+                    if (name != null) await db.createPlaylist(name);
+                  },
+                ),
+              ],
             ),
-            for (final p in lists)
+            if (lists.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 48),
+                child: EmptyState(
+                  icon: Icons.queue_music_rounded,
+                  text: 'مفيش قوائم لسه. اعمل قائمة وضيف فيها أغاني.',
+                ),
+              )
+            else
+              AppCard(
+                margin: const EdgeInsetsDirectional.fromSTEB(D.page, 12, D.page, 0),
+                children: [
+                  for (final p in lists)
               ListTile(
                 leading: Icon(Icons.queue_music_rounded),
                 title: Text(p.name),
@@ -60,6 +79,8 @@ class PlaylistsTab extends StatelessWidget {
                     PopupMenuItem(value: 'delete', child: Text(tr('حذف القائمة'))),
                   ],
                 ),
+              ),
+                ],
               ),
           ],
         );

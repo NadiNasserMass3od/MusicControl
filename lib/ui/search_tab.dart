@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../core/i18n.dart';
+import 'design.dart';
 
 import 'package:flutter/material.dart';
 
@@ -111,16 +112,7 @@ class _SearchTabState extends State<SearchTab> {
     );
   }
 
-  Widget _header(String text) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 14, 20, 6),
-        child: Text(
-          text,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.w700,
-              ),
-        ),
-      );
+  Widget _header(String text) => GroupLabel(text);
 
   Widget _results(_Hits hits) {
     final showSongs = _scope != _Scope.lyrics;
@@ -130,7 +122,7 @@ class _SearchTabState extends State<SearchTab> {
     final songs = showSongs ? hits.songs.where(keep).toList() : <Song>[];
     final lyricSongs = showLyrics ? hits.lyricSongs.where(keep).toList() : <Song>[];
     if (songs.isEmpty && lyricSongs.isEmpty) {
-      return Center(child: Text(tr('مفيش نتايج')));
+      return const EmptyState(icon: Icons.search_off_rounded, text: 'مفيش نتايج');
     }
     final items = <Widget>[];
     if (songs.isNotEmpty) {

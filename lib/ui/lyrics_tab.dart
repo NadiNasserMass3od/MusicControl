@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/i18n.dart';
+import 'design.dart';
 
 import '../data/database.dart';
 import '../data/queries.dart';
@@ -27,7 +28,7 @@ class LyricsTab extends StatelessWidget {
     return Column(
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: const EdgeInsets.fromLTRB(D.page, 12, D.page, 4),
           child: SizedBox(
             width: double.infinity,
             child: FilledButton.tonalIcon(
@@ -43,14 +44,9 @@ class LyricsTab extends StatelessWidget {
             builder: (context, snap) {
               final songs = snap.data ?? <Song>[];
               if (songs.isEmpty) {
-                return Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      tr('مفيش كلمات محفوظة لسه. افتح أي أغنية واختار "الكلمات"، أو اضغط "إضافة كلمات بنفسك".'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+                return const EmptyState(
+                  icon: Icons.lyrics_outlined,
+                  text: 'مفيش كلمات محفوظة لسه. افتح أي أغنية واختار "الكلمات"، أو اضغط "إضافة كلمات بنفسك".',
                 );
               }
               return ListView.builder(

@@ -214,6 +214,8 @@ const Map<String, String> _en = {
   'فعّل الوصول لكل الملفات من تحت': 'Turn on all files access below',
   'الوصول لكل الملفات': 'All files access',
   'عشان الكلمات تتكتب جنب الأغاني': 'So the lyrics can be written next to the songs',
+  'مثال': 'Example',
+  'مفيش قوائم لسه. اعمل قائمة وضيف فيها أغاني.': 'No playlists yet. Make one and add songs to it.',
   'المصدر مبعتش توقيت للكلمات، فمفيش سطر بيتحدد': 'The source sent no timing, so no line is highlighted',
   'قائمة مؤقتة': 'Temporary queue',
 };

@@ -1,5 +1,6 @@
 import 'dart:io';
 import '../core/i18n.dart';
+import 'design.dart';
 
 import 'package:flutter/material.dart';
 
@@ -33,12 +34,7 @@ class SongList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (songs.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(tr(emptyText), textAlign: TextAlign.center),
-        ),
-      );
+      return EmptyState(icon: Icons.music_note_rounded, text: emptyText);
     }
     return ValueListenableBuilder<int>(
             valueListenable: selectionTick,
@@ -133,6 +129,16 @@ class SongsTab extends StatelessWidget {
                   options: songSortOptions,
                   current: by,
                   onPick: AppSettings.setSongSort,
+                  actions: [
+                    rowAction(
+                      context,
+                      Icons.shuffle_rounded,
+                      tr('تشغيل عشوائي'),
+                      songs.isEmpty
+                          ? null
+                          : () => playFrom(context, [...songs]..shuffle(), 0),
+                    ),
+                  ],
                 ),
                 Expanded(
                   child: SongList(
@@ -172,14 +178,9 @@ class MostPlayedTab extends StatelessWidget {
       builder: (context, snap) {
         final rows = snap.data ?? <SongCount>[];
         if (rows.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                tr('لسه مفيش أغاني اتسمعت. الأغنية بتتحسب بعد ما تسمع 30 ثانية منها.'),
-                textAlign: TextAlign.center,
-              ),
-            ),
+          return EmptyState(
+            icon: Icons.bar_chart_rounded,
+            text: 'لسه مفيش أغاني اتسمعت. الأغنية بتتحسب بعد ما تسمع 30 ثانية منها.',
           );
         }
         final songs = rows.map((r) => r.song).toList();

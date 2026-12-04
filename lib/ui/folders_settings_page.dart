@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/i18n.dart';
+import 'design.dart';
 
 import '../core/settings.dart';
 import '../data/queries.dart';
@@ -124,7 +125,10 @@ class _FoldersSettingsPageState extends State<FoldersSettingsPage> {
           if (!snap.hasData) return Center(child: CircularProgressIndicator());
           final all = snap.data!;
           if (all.isEmpty) {
-            return Center(child: Text(tr('مفيش مجلدات لسه. حدّث المكتبة الأول.')));
+            return const EmptyState(
+              icon: Icons.folder_off_outlined,
+              text: 'مفيش مجلدات لسه. حدّث المكتبة الأول.',
+            );
           }
           final root = treeRootOfPaths([for (final f in all) f.path]);
           final nodes = _nodes(all);

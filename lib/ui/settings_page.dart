@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/i18n.dart';
+import 'design.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../core/settings.dart';
@@ -245,6 +246,8 @@ class _SettingsPageState extends State<SettingsPage> {
                             ),
                         ],
                       ),
+                      const SizedBox(height: 16),
+                      const _ThemePreview(),
                     ],
                   ),
                 ),
@@ -337,25 +340,72 @@ class SettingsCard extends StatelessWidget {
   final List<Widget> children;
 
   @override
+  Widget build(BuildContext context) => AppCard(children: children);
+}
+
+/// A mock of the mini player in the colour that is chosen right now, so the
+/// accent can be judged before leaving the screen.
+class _ThemePreview extends StatelessWidget {
+  const _ThemePreview();
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final rows = <Widget>[];
-    for (var i = 0; i < children.length; i++) {
-      if (i > 0) {
-        rows.add(Divider(
-          height: 1,
-          indent: 20,
-          endIndent: 20,
-          color: scheme.outlineVariant.withValues(alpha: 0.4),
-        ));
-      }
-      rows.add(children[i]);
-    }
-    return Material(
-      color: scheme.surfaceContainer,
-      borderRadius: BorderRadius.circular(28),
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: rows),
+    return Container(
+      height: 64,
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(32),
+        boxShadow: softShadow(scheme),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 10),
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: 0.22),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.music_note_rounded,
+              size: 22,
+              color: scheme.onPrimaryContainer,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('مشغل الموسيقى'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onPrimaryContainer,
+                  ),
+                ),
+                Text(
+                  tr('مثال'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: scheme.onPrimaryContainer.withValues(alpha: 0.7),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.play_arrow_rounded, size: 34, color: scheme.onPrimaryContainer),
+          const SizedBox(width: 14),
+        ],
+      ),
     );
   }
 }

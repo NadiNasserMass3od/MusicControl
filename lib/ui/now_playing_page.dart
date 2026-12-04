@@ -905,10 +905,22 @@ class _Controls extends StatelessWidget {
                 onPressed: audioHandler.skipToPrevious,
               ),
               SizedBox(width: 16),
-              IconButton(
-                iconSize: 64,
-                icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
-                onPressed: playing ? audioHandler.pause : audioHandler.play,
+              Material(
+                color: Theme.of(context).colorScheme.primary,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: playing ? audioHandler.pause : audioHandler.play,
+                  child: SizedBox(
+                    width: 68,
+                    height: 68,
+                    child: Icon(
+                      playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      size: 40,
+                      color: Theme.of(context).colorScheme.onPrimary,
+                    ),
+                  ),
+                ),
               ),
               SizedBox(width: 16),
               IconButton(
